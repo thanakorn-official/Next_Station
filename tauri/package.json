@@ -1,0 +1,18 @@
+{
+  "name": "skytrain-fare-tauri",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "tauri": "tauri",
+    "prepare-web": "node tools/prepare.mjs",
+    "fixture": "node tools/gen_fixture.mjs",
+    "test": "node tools/prepare.mjs && node tools/gen_fixture.mjs && cargo test -p fare-core --release",
+    "dev": "node tools/prepare.mjs && tauri dev",
+    "build": "node tools/prepare.mjs && tauri build",
+    "android:build": "node tools/prepare.mjs && tauri android build --apk",
+    "ios:build": "node tools/prepare.mjs && tauri ios build"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}

@@ -1,0 +1,8 @@
+node_modules/
+target/
+tauri/www/
+tauri/fare-core/tests/fixture.json
+tauri/dist/
+*.log
+*.apk
+.claude/

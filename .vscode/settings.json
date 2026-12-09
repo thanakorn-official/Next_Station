@@ -1,0 +1,10 @@
+{
+  "liveServer.settings.ignoreFiles": [
+    ".vscode/**",
+    "data/**",
+    "scraper/**",
+    "**/*.jsonl",
+    "**/*.log",
+    "**/*.md"
+  ]
+}

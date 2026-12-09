@@ -1,0 +1,508 @@
+[
+ {
+  "id": "1",
+  "name": "สายสุขุมวิท / Sukhumvit Line",
+  "stations": [
+   {
+    "key": "N24",
+    "name": "คูคต | Khu Khot"
+   },
+   {
+    "key": "N23",
+    "name": "แยก คปอ. | Yaek Kor Por Aor"
+   },
+   {
+    "key": "N22",
+    "name": "พิพิธภัณฑ์กองทัพอากาศ | Royal Thai Air Force Museum"
+   },
+   {
+    "key": "N21",
+    "name": "โรงพยาบาลภูมิพลอดุลยเดช | Bhumibol Adulyadej Hospital"
+   },
+   {
+    "key": "N20",
+    "name": "สะพานใหม่ | Saphan Mai"
+   },
+   {
+    "key": "N19",
+    "name": "สายหยุด | Sai Yud"
+   },
+   {
+    "key": "N18",
+    "name": "พหลโยธิน 59 | Phahon Yothin 59"
+   },
+   {
+    "key": "N17",
+    "name": "วัดพระศรีมหาธาตุ | Wat Phra Sri Mahathat"
+   },
+   {
+    "key": "N16",
+    "name": "กรมทหารราบที่ 11 | 11th Infantry Regiment"
+   },
+   {
+    "key": "N15",
+    "name": "บางบัว | Bang Bua"
+   },
+   {
+    "key": "N14",
+    "name": "กรมป่าไม้ | Royal Forest Department"
+   },
+   {
+    "key": "N13",
+    "name": "มหาวิทยาลัยเกษตรศาสตร์ | Kasetsart University"
+   },
+   {
+    "key": "N12",
+    "name": "เสนานิคม | Sena Nikhom"
+   },
+   {
+    "key": "N11",
+    "name": "รัชโยธิน | Ratchayothin"
+   },
+   {
+    "key": "N10",
+    "name": "พหลโยธิน 24 | Phahon Yothin 24"
+   },
+   {
+    "key": "N9",
+    "name": "ห้าแยกลาดพร้าว | Ha Yaek Lat Phrao"
+   },
+   {
+    "key": "N8",
+    "name": "หมอชิต | Mo Chit"
+   },
+   {
+    "key": "N7",
+    "name": "สะพานควาย | Saphan Khwai"
+   },
+   {
+    "key": "N5",
+    "name": "อารีย์ | Ari"
+   },
+   {
+    "key": "N4",
+    "name": "สนามเป้า | Sanam Pao"
+   },
+   {
+    "key": "N3",
+    "name": "อนุสาวรีย์ชัยสมรภูมิ | Victory Monument"
+   },
+   {
+    "key": "N2",
+    "name": "พญาไท | Phaya Thai"
+   },
+   {
+    "key": "N1",
+    "name": "ราชเทวี | Ratchathewi"
+   },
+   {
+    "key": "CEN",
+    "name": "สยาม | Siam"
+   },
+   {
+    "key": "E1",
+    "name": "ชิดลม | Chit Lom"
+   },
+   {
+    "key": "E2",
+    "name": "เพลินจิต | Phloen Chit"
+   },
+   {
+    "key": "E3",
+    "name": "นานา | Nana"
+   },
+   {
+    "key": "E4",
+    "name": "อโศก | Asok"
+   },
+   {
+    "key": "E5",
+    "name": "พร้อมพงษ์ | Phrom Phong"
+   },
+   {
+    "key": "E6",
+    "name": "ทองหล่อ | Thong Lo"
+   },
+   {
+    "key": "E7",
+    "name": "เอกมัย | Ekkamai"
+   },
+   {
+    "key": "E8",
+    "name": "พระโขนง | Phra Khanong"
+   },
+   {
+    "key": "E9",
+    "name": "อ่อนนุช | On Nut"
+   },
+   {
+    "key": "E10",
+    "name": "บางจาก | Bang Chak"
+   },
+   {
+    "key": "E11",
+    "name": "ปุณณวิถี | Punnawithi"
+   },
+   {
+    "key": "E12",
+    "name": "อุดมสุข | Udom Suk"
+   },
+   {
+    "key": "E13",
+    "name": "บางนา | Bang Na"
+   },
+   {
+    "key": "E14",
+    "name": "แบริ่ง | Bearing"
+   },
+   {
+    "key": "E15",
+    "name": "สำโรง | Samrong"
+   },
+   {
+    "key": "E16",
+    "name": "ปู่เจ้า | Pu Chao"
+   },
+   {
+    "key": "E17",
+    "name": "ช้างเอราวัณ | Chang Erawan"
+   },
+   {
+    "key": "E18",
+    "name": "โรงเรียนนายเรือ | Royal Thai Naval Academy"
+   },
+   {
+    "key": "E19",
+    "name": "ปากน้ำ | Pak Nam"
+   },
+   {
+    "key": "E20",
+    "name": "ศรีนครินทร์ | Srinagarindra"
+   },
+   {
+    "key": "E21",
+    "name": "แพรกษา | Phraek Sa"
+   },
+   {
+    "key": "E22",
+    "name": "สายลวด | Sai Luat"
+   },
+   {
+    "key": "E23",
+    "name": "เคหะฯ | Kheha"
+   }
+  ]
+ },
+ {
+  "id": "2",
+  "name": "สายสีลม / Silom Line",
+  "stations": [
+   {
+    "key": "W1",
+    "name": "สนามกีฬาแห่งชาติ | National Stadium"
+   },
+   {
+    "key": "CEN",
+    "name": "สยาม | Siam"
+   },
+   {
+    "key": "S1",
+    "name": "ราชดำริ | Ratchadamri"
+   },
+   {
+    "key": "S2",
+    "name": "ศาลาแดง | Sala Daeng"
+   },
+   {
+    "key": "S3",
+    "name": "ช่องนนทรี | Chong Nonsi"
+   },
+   {
+    "key": "S4",
+    "name": "เซนต์หลุยส์ | Saint Louis"
+   },
+   {
+    "key": "S5",
+    "name": "สุรศักดิ์ | Surasak"
+   },
+   {
+    "key": "S6",
+    "name": "สะพานตากสิน | Saphan Taksin"
+   },
+   {
+    "key": "S7",
+    "name": "กรุงธนบุรี | Krung Thon Buri"
+   },
+   {
+    "key": "S8",
+    "name": "วงเวียนใหญ่ | Wongwian Yai"
+   },
+   {
+    "key": "S9",
+    "name": "โพธิ์นิมิตร | Pho Nimit"
+   },
+   {
+    "key": "S10",
+    "name": "ตลาดพลู | Talat Phlu"
+   },
+   {
+    "key": "S11",
+    "name": "วุฒากาศ | Wutthakat"
+   },
+   {
+    "key": "S12",
+    "name": "บางหว้า | Bang Wa"
+   }
+  ]
+ },
+ {
+  "id": "3",
+  "name": "สายสีทอง / Gold Line",
+  "stations": [
+   {
+    "key": "G1",
+    "name": "กรุงธนบุรี (Gold Line) | Krung Thon Buri (Gold Line)"
+   },
+   {
+    "key": "G2",
+    "name": "เจริญนคร | Charoen Nakhon"
+   },
+   {
+    "key": "G3",
+    "name": "คลองสาน | Khlong San"
+   }
+  ]
+ },
+ {
+  "id": "4",
+  "name": "สายสีเหลือง / Yellow Line",
+  "stations": [
+   {
+    "key": "YL01",
+    "name": "ลาดพร้าว | Lat Phrao"
+   },
+   {
+    "key": "YL02",
+    "name": "ภาวนา | Phawana"
+   },
+   {
+    "key": "YL03",
+    "name": "โชคชัย 4 | Chok Chai 4"
+   },
+   {
+    "key": "YL04",
+    "name": "ลาดพร้าว 71 | Lat Phrao 71"
+   },
+   {
+    "key": "YL05",
+    "name": "ลาดพร้าว 83 | Lat Phrao 83"
+   },
+   {
+    "key": "YL06",
+    "name": "มหาดไทย | Mahat Thai"
+   },
+   {
+    "key": "YL07",
+    "name": "ลาดพร้าว 101 | Lat Phrao 101"
+   },
+   {
+    "key": "YL08",
+    "name": "บางกะปิ | Bang Kapi"
+   },
+   {
+    "key": "YL09",
+    "name": "แยกลำสาลี | Yaek Lam Sali"
+   },
+   {
+    "key": "YL10",
+    "name": "ศรีกรีฑา | Si Kritha"
+   },
+   {
+    "key": "YL11",
+    "name": "หัวหมาก | Hua Mak"
+   },
+   {
+    "key": "YL12",
+    "name": "กลันตัน | Kalantan"
+   },
+   {
+    "key": "YL13",
+    "name": "ศรีนุช | Si Nut"
+   },
+   {
+    "key": "YL14",
+    "name": "ศรีนครินทร์ 38 | Srinagarindra 38"
+   },
+   {
+    "key": "YL15",
+    "name": "สวนหลวง ร.9 | Suan Luang Rama IX"
+   },
+   {
+    "key": "YL16",
+    "name": "ศรีอุดม | Si Udom"
+   },
+   {
+    "key": "YL17",
+    "name": "ศรีเอี่ยม | Si lam"
+   },
+   {
+    "key": "YL18",
+    "name": "ศรีลาซาล | Si La Salle"
+   },
+   {
+    "key": "YL19",
+    "name": "ศรีแบริ่ง | Si Bearing"
+   },
+   {
+    "key": "YL20",
+    "name": "ศรีด่าน | Si Dan"
+   },
+   {
+    "key": "YL21",
+    "name": "ศรีเทพา | Si Thepha"
+   },
+   {
+    "key": "YL22",
+    "name": "ทิพวัล | Thipphawan"
+   },
+   {
+    "key": "YL23",
+    "name": "สำโรง | Samrong"
+   }
+  ]
+ },
+ {
+  "id": "5",
+  "name": "สายสีชมพู / Pink Line",
+  "stations": [
+   {
+    "key": "PK01",
+    "name": "ศูนย์ราชการนนทบุรี | Nonthaburi Civic Center"
+   },
+   {
+    "key": "PK02",
+    "name": "แคราย | Khae Rai"
+   },
+   {
+    "key": "PK03",
+    "name": "สนามบินน้ำ | Sanambin Nam"
+   },
+   {
+    "key": "PK04",
+    "name": "สามัคคี | Samakkhi"
+   },
+   {
+    "key": "PK05",
+    "name": "กรมชลประทาน | Royal Irrigation Department"
+   },
+   {
+    "key": "PK06",
+    "name": "แยกปากเกร็ด | Yaek Pak Kret"
+   },
+   {
+    "key": "PK07",
+    "name": "เลี่ยงเมืองปากเกร็ด | Pak Kret Bypass"
+   },
+   {
+    "key": "PK08",
+    "name": "แจ้งวัฒนะ-ปากเกร็ด 28 | Chaeng Watthana-Pak Kret 28"
+   },
+   {
+    "key": "PK09",
+    "name": "ศรีรัช | Si Rat"
+   },
+   {
+    "key": "PK10",
+    "name": "เมืองทองธานี | Muang Thong Thani"
+   },
+   {
+    "key": "PK11",
+    "name": "แจ้งวัฒนะ 14 | Chaeng Watthana 14"
+   },
+   {
+    "key": "PK12",
+    "name": "ศูนย์ราชการเฉลิมพระเกียรติ | Government Complex"
+   },
+   {
+    "key": "PK13",
+    "name": "โทรคมนาคมแห่งชาติ | National Telecom"
+   },
+   {
+    "key": "PK14",
+    "name": "หลักสี่ | Lak Si"
+   },
+   {
+    "key": "PK15",
+    "name": "ราชภัฏพระนคร | Rajabhat Phranakhon"
+   },
+   {
+    "key": "PK16",
+    "name": "วัดพระศรีมหาธาตุ | Wat Phra Sri Mahathat"
+   },
+   {
+    "key": "PK17",
+    "name": "รามอินทรา 3 | Ram Inthra 3"
+   },
+   {
+    "key": "PK18",
+    "name": "ลาดปลาเค้า | Lat Pla Khao"
+   },
+   {
+    "key": "PK19",
+    "name": "รามอินทรา กม.4 | Ram Inthra Kor Mor 4"
+   },
+   {
+    "key": "PK20",
+    "name": "มัยลาภ | Maiyalap"
+   },
+   {
+    "key": "PK21",
+    "name": "วัชรพล | Vacharaphol"
+   },
+   {
+    "key": "PK22",
+    "name": "รามอินทรา กม.6 | Ram Inthra Kor Mor 6"
+   },
+   {
+    "key": "PK23",
+    "name": "คู้บอน | Khu Bon"
+   },
+   {
+    "key": "PK24",
+    "name": "รามอินทรา กม.9 | Ram Inthra Kor Mor 9"
+   },
+   {
+    "key": "PK25",
+    "name": "วงแหวนรามอินทรา | Outer Ring Road-Ram Inthra"
+   },
+   {
+    "key": "PK26",
+    "name": "นพรัตน์ | Nopparat"
+   },
+   {
+    "key": "PK27",
+    "name": "บางชัน | Bang Chan"
+   },
+   {
+    "key": "PK28",
+    "name": "เศรษฐบุตรบำเพ็ญ | Setthabutbamphen"
+   },
+   {
+    "key": "PK29",
+    "name": "ตลาดมีนบุรี | Min Buri Market"
+   },
+   {
+    "key": "PK30",
+    "name": "มีนบุรี | Min Buri"
+   },
+   {
+    "key": "MT01",
+    "name": "อิมแพ็ค เมืองทองธานี | Impact Muang Thong Thani"
+   },
+   {
+    "key": "MT02",
+    "name": "ทะเลสาบเมืองทองธานี | Lake Muang Thong Thani"
+   }
+  ]
+ }
+]

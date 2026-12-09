@@ -1,0 +1,5 @@
+node_modules/
+target/
+www/
+fare-core/tests/fixture.json
+*.log

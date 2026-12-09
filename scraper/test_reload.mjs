@@ -1,0 +1,11 @@
+import { chromium, devices } from 'playwright';
+const b = await chromium.launch(); const ctx = await b.newContext({...devices['Pixel 7']}); const p = await ctx.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(e.message));
+await p.goto('file:///C:/Users/Espresso/Desktop/SkyTrain/app/index.html'); await p.waitForTimeout(600);
+await p.click('#srch'); await p.fill('#sq','หมอชิต'); await p.click('#sl .it'); await p.waitForTimeout(300);
+await p.click('[data-slot=B]'); await p.fill('#sq','สยาม'); await p.click('#sl .it'); await p.waitForTimeout(300);
+const before=await p.evaluate(()=>{const s=window.__app.state();return [s.A.id,s.B.id,+s.s.toFixed(2)]});
+await p.reload(); await p.waitForTimeout(600);
+const after=await p.evaluate(()=>{const s=window.__app.state();return [s.A&&s.A.id,s.B&&s.B.id,+s.s.toFixed(2)]});
+console.log('before',before,'after reload',after,'sheet:',(await p.innerText('#sbody')).replace(/\n+/g,' | ').slice(0,80),'errors',errs);
+await b.close();
