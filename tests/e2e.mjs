@@ -71,7 +71,8 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok((await state(p)).A === 'BL10' && await p.isVisible('.ticket'), 'reload keeps the trip');
 
   // sharp tiles when zoomed in
-  await p.evaluate(() => { const c = window.COORDS.CEN; window.__app.zoomTo(c[0] * 1932, c[1] * 1932, 2.2); }); await p.waitForTimeout(1500);
+  await p.evaluate(() => { const c = window.COORDS.CEN; window.__app.zoomTo(c[0] * 1932, c[1] * 1932, 2.2); }); await p.waitForTimeout(400);
+  await p.waitForFunction(() => { const xs = [...document.querySelectorAll('#tiles img')]; return xs.length > 0 && xs.every(x => x.complete); }, null, { timeout: 10000 }).catch(() => {});
   const tiles = await p.$$eval('#tiles img', xs => xs.map(x => [x.getAttribute('src'), x.complete && x.naturalWidth]));
   ok(tiles.length > 0 && tiles.every(t => t[1] === 514) && tiles.some(t => t[0].includes('/light/2/')), 'zooming in loads sharp level-2 tiles', `${tiles.length} tiles`);
 
