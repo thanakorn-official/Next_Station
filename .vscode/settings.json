@@ -2,7 +2,12 @@
   "liveServer.settings.ignoreFiles": [
     ".vscode/**",
     "data/**",
+    "docs/**",
     "scraper/**",
+    "tauri/**",
+    "tests/**",
+    "tools/**",
+    "node_modules/**",
     "**/*.jsonl",
     "**/*.log",
     "**/*.md"

@@ -1,4 +1,5 @@
-# usage: python -I bem_fares.py   -> data/mrt_stations.json, appends data/mrt_fares.jsonl (resumable)
+# MRT fares (Blue + Purple, every card and token type) from https://metro.bemplc.co.th/Fare-Calculation
+# usage: python -X utf8 scraper/bem_fares.py   -> data/mrt_stations.json, appends data/mrt_fares.jsonl (resumable)
 import urllib.request, re, json, os, time, sys
 H={'User-Agent':'Mozilla/5.0'}; B='https://metro.bemplc.co.th/'
 D=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','data'); os.makedirs(D,exist_ok=True)
@@ -45,3 +46,7 @@ with open(F,'a',encoding='utf8') as out:
             time.sleep(0.4)
             if n%100==0: print(n,flush=True)
 print('done',n)
+# remember the day the MRT prices were collected (tools/build_data.py puts it in the app)
+if n:
+    S=os.path.join(D,'scraped.json'); meta=json.load(open(S,encoding='utf8')) if os.path.exists(S) else {}
+    meta['mrt']=time.strftime('%Y-%m-%d'); open(S,'w',encoding='utf8').write(json.dumps(meta)+'\n')

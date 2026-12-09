@@ -1,0 +1,460 @@
+// The map app: tap two stations (or search for them), see the fare for your own cards and the way to go.
+// Loaded after data.js, coords.js, tiles.js, route.js, core.js and ui.js.
+const {$,ICON,linePalette,theme,codeBadge,norm,sourceNote}=UI;
+const D=window.DATA, LN=D.lines, CO=window.COORDS, ST={}, W=1932;
+D.stations.forEach(s=>ST[s.id]=s);
+let PAL={};
+const code=id=>codeBadge(id,ST[id],PAL);
+const linePill=l=>`<span class="lp" style="background:${PAL[l].ring};color:${PAL[l].on}">${LN[l][0]}</span>`;
+const opOf=l=>(l==='BL'||l==='PP')?'MRT':'BTS';
+
+/* ---------- fares + route: Rust (Tauri app) or core.js (web) ---------- */
+const CORE=createCore(D,CO);
+const IS_TAURI=!!(window.__TAURI__&&window.__TAURI__.core);
+let PLAN=null;
+async function computePlan(){
+  if(!(A&&B)){PLAN=null;return;}
+  try{PLAN=IS_TAURI?await window.__TAURI__.core.invoke('plan',{a:A.id,b:B.id,pref:PREF}):CORE.plan(A.id,B.id,PREF);}
+  catch(e){console.error(e);PLAN=null;}
+}
+
+/* ---------- my cards ---------- */
+const WHO=[['adult','บุคคลทั่วไป','ผู้ใหญ่',''],['student','นักเรียน / นักศึกษา','นักศึกษา','ลด 10% ตามเว็บ MRT'],['senior','ผู้สูงอายุ','ผู้สูงอายุ','ลด 50%'],['child','เด็ก','เด็ก','ราคาเด็กมีเฉพาะ MRT']];
+const CARDS=[['bts_stored','บัตรเติมเงิน BTS (Rabbit)','Rabbit','BTS ใช้ราคา “เติมเงิน”'],['bts_single','ตั๋วเที่ยวเดียว BTS','ตั๋วเที่ยวเดียว','BTS'],['mrt_card','บัตรโดยสาร MRT','บัตร MRT','MRT ใช้ราคา “บัตรโดยสาร”'],['mrt_token','เหรียญโดยสาร MRT','เหรียญ MRT','MRT']];
+const CARDNAME=Object.fromEntries(CARDS.map(c=>[c[0],c[1]])), CARDSHORT=Object.fromEntries(CARDS.map(c=>[c[0],c[2]]));
+let PREF={who:'adult',cards:{bts_stored:true,bts_single:false,mrt_card:true,mrt_token:false}};
+try{const sv=JSON.parse(localStorage.getItem('fare-pref')||'null');if(sv){PREF.who=sv.who||PREF.who;Object.assign(PREF.cards,sv.cards||{});}}catch(e){}
+const savePref=()=>{try{localStorage.setItem('fare-pref',JSON.stringify(PREF));}catch(e){}};
+const who=()=>WHO.find(w=>w[0]===PREF.who);
+const cardsShort=()=>CARDS.filter(c=>PREF.cards[c[0]]).map(c=>c[2]).join(' + ')||'ยังไม่ได้เลือกบัตร';
+
+/* ---------- state ---------- */
+let A=null,B=null,expanded=false,ready=false;
+
+/* ---------- map picture: loading, failed, light/dark ---------- */
+const base=$('#base'), mapmsg=$('#mapmsg'); let mapTimer=0;
+function mapStatus(st){
+  clearTimeout(mapTimer);
+  if(st==='ok'){mapmsg.hidden=true;return;}
+  const show=err=>{mapmsg.classList.toggle('err',err);
+    $('#mapmsgt').textContent=err?'โหลดแผนที่ไม่ได้ ตรวจสอบอินเทอร์เน็ต แล้วลองอีกครั้ง':'กำลังโหลดแผนที่…';
+    $('#mapretry').hidden=!err; mapmsg.hidden=false; placeMsg();};
+  if(st==='err')show(true); else mapTimer=setTimeout(()=>show(false),400);   // only say "loading" if it is slow
+}
+function setMapSrc(d){const src=d?'map/dark.webp':'map/light.webp';if(base.getAttribute('src')!==src){mapStatus('loading');base.setAttribute('src',src);}}
+base.addEventListener('load',()=>mapStatus('ok'));
+base.addEventListener('error',()=>mapStatus('err'));
+$('#mapretry').onclick=()=>{const u=base.getAttribute('src');base.removeAttribute('src');mapStatus('loading');requestAnimationFrame(()=>base.setAttribute('src',u));};
+function placeMsg(){const f=freeRect();mapmsg.style.left=(f.x0+f.x1)/2+'px';mapmsg.style.top=(f.y0+f.y1)/2+'px';}
+
+theme.on(d=>{PAL=linePalette(LN,d);setMapSrc(d);updateTiles();});
+theme.button($('#themebtn'));
+theme.on(()=>{if(ready)render();});
+
+/* ---------- map viewport (pan / pinch / wheel / double tap) ---------- */
+const vp=$('#vp'), world=$('#world');
+let s=0.5, tx=0, ty=0; const MIN=()=>Math.max(0.18,Math.min(innerWidth,innerHeight)/W*0.9), MAX=2.4;
+const clampS=v=>Math.min(MAX,Math.max(MIN(),v));
+function apply(){
+  s=clampS(s);
+  const m=120; tx=Math.min(innerWidth-m,Math.max(m-W*s,tx)); ty=Math.min(innerHeight-m,Math.max(m-W*s,ty));
+  world.style.transform=`translate(${tx}px,${ty}px) scale(${s})`; world.style.setProperty('--inv',1/s);
+  save(); queueTiles();
+}
+let moveTimer=0;
+function moving(on){clearTimeout(moveTimer); if(on)world.classList.add('moving'); else moveTimer=setTimeout(()=>world.classList.remove('moving'),180);}
+
+/* ---------- sharp map tiles, rendered from the PDF by tools/map_tiles.py ---------- */
+const TL=window.TILES, tileBox=$('#tiles'), shown=new Map(); let tileTimer=0;
+function tileLevel(){   // how many device pixels a map unit covers decides which picture is sharp enough
+  const d=s*(window.devicePixelRatio||1); let z=0, have=TL.base/W;
+  TL.levels.forEach((l,i)=>{if(d>have*1.25){z=i+1;have=TL.size*l.n/W;}});
+  return z;
+}
+function updateTiles(){
+  const z=tileLevel(), th=theme.dark()?'dark':'light', want=new Set();
+  if(z){
+    const L=TL.levels[z-1], n=L.n, ts=W/n, pad=ts/2;
+    const x0=-tx/s-pad, y0=-ty/s-pad, x1=(innerWidth-tx)/s+pad, y1=(innerHeight-ty)/s+pad;
+    for(let j=Math.max(0,Math.floor(y0/ts));j<=Math.min(n-1,Math.floor(y1/ts));j++)
+      for(let i=Math.max(0,Math.floor(x0/ts));i<=Math.min(n-1,Math.floor(x1/ts));i++)
+        if(L.have[j*n+i]==='1')want.add(`${th}/${z}/${j}-${i}`);
+  }
+  for(const [k,el] of shown) if(!want.has(k)){   // tiles of another level stay a moment, until the new ones have loaded
+    shown.delete(k); if(+k.split('/')[1]===z&&k.startsWith(th))el.remove(); else setTimeout(()=>el.remove(),900);
+  }
+  for(const k of want) if(!shown.has(k)){
+    const p=k.split('/'), [j,i]=p[2].split('-').map(Number), ts=W/TL.levels[p[1]-1].n, sz=ts*(TL.size+TL.bleed)/TL.size;
+    const im=new Image(); im.alt=''; im.draggable=false; im.decoding='async';
+    im.style.cssText=`left:${i*ts}px;top:${j*ts}px;width:${sz}px;height:${sz}px`;
+    im.src=`map/tiles/${k}.webp`; tileBox.appendChild(im); shown.set(k,im);
+  }
+}
+const queueTiles=()=>{clearTimeout(tileTimer);tileTimer=setTimeout(updateTiles,120);};
+function zoomAt(cx,cy,ns){ns=clampS(ns);tx=cx-(cx-tx)*(ns/s);ty=cy-(cy-ty)*(ns/s);s=ns;apply();}
+const wide=()=>innerWidth>=900;
+function freeRect(){   // the part of the screen not covered by the panels or the zoom buttons
+  const t=$('#top').getBoundingClientRect(), sh=$('#sheet').getBoundingClientRect();
+  if(wide())return{x0:Math.max(t.right,sh.right)+24,y0:24,x1:innerWidth-90,y1:innerHeight-24};
+  return{x0:20,y0:t.bottom+14,x1:innerWidth-($('#ctl').classList.contains('hide')?20:70),y1:Math.max(t.bottom+80,sh.top-14)};
+}
+function centerOn(wx,wy,ns){if(ns)s=clampS(ns);const f=freeRect();tx=(f.x0+f.x1)/2-wx*s;ty=(f.y0+f.y1)/2-wy*s;apply();}
+const ptr=new Map(); let g=null;
+vp.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse')e.preventDefault();   // a mouse press on the map never starts a text selection or a drag of one
+  vp.setPointerCapture(e.pointerId);moving(true);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});g={moved:0,t:Date.now(),x0:e.clientX,y0:e.clientY};if(ptr.size===2)g.moved=99;closePop();});
+vp.addEventListener('pointermove',e=>{
+  const p=ptr.get(e.pointerId); if(!p)return;
+  if(ptr.size===1){const dx=e.clientX-p.x,dy=e.clientY-p.y;g.moved=Math.max(g.moved,Math.hypot(e.clientX-g.x0,e.clientY-g.y0));tx+=dx;ty+=dy;apply();p.x=e.clientX;p.y=e.clientY;}
+  else if(ptr.size===2){
+    const [q1,q2]=[...ptr.values()]; const d0=Math.hypot(q1.x-q2.x,q1.y-q2.y), c0={x:(q1.x+q2.x)/2,y:(q1.y+q2.y)/2};
+    p.x=e.clientX;p.y=e.clientY; const [r1,r2]=[...ptr.values()]; const d1=Math.hypot(r1.x-r2.x,r1.y-r2.y), c1={x:(r1.x+r2.x)/2,y:(r1.y+r2.y)/2};
+    tx+=c1.x-c0.x;ty+=c1.y-c0.y; if(d0>0)zoomAt(c1.x,c1.y,s*d1/d0); else apply();
+  }
+});
+let lastTap=0;
+function up(e){
+  const had=ptr.has(e.pointerId); ptr.delete(e.pointerId);
+  if(had&&g&&ptr.size===0&&g.moved<8&&Date.now()-g.t<500&&e.type==='pointerup'){
+    const now=Date.now();
+    if(now-lastTap<300){zoomAt(e.clientX,e.clientY,s*1.8);lastTap=0;g=null;moving(false);return;}
+    lastTap=now; const x=e.clientX,y=e.clientY; setTimeout(()=>{if(lastTap===now){lastTap=0;tap(x,y);}},280);
+  }
+  if(ptr.size===0){g=null;moving(false);}
+}
+vp.addEventListener('pointerup',up); vp.addEventListener('pointercancel',up);
+vp.addEventListener('dragstart',e=>e.preventDefault());   // a selection over the map must never turn a pan into a native image drag
+vp.addEventListener('wheel',e=>{e.preventDefault();moving(true);moving(false);zoomAt(e.clientX,e.clientY,s*Math.exp(-e.deltaY*0.0015));},{passive:false});
+const zoomMid=k=>{const f=freeRect();zoomAt((f.x0+f.x1)/2,(f.y0+f.y1)/2,s*k);};
+$('#zi').onclick=()=>zoomMid(1.5); $('#zo').onclick=()=>zoomMid(1/1.5);
+$('#fit').onclick=()=>{if(PLAN&&PLAN.route)fitRoute();else fitAll();};
+addEventListener('resize',()=>{apply();layout();});
+
+/* ---------- tap on the map -> station ---------- */
+let popEl=null; function closePop(){if(popEl){popEl.remove();popEl=null;}}
+function stationsNear(wx,wy){
+  const R=Math.max(9,26/s); const c=[];
+  for(const id in CO){const d=Math.hypot(CO[id][0]*W-wx,CO[id][1]*W-wy); if(d<=R)c.push([d,id]);}
+  c.sort((a,b)=>a[0]-b[0]); if(!c.length)return[];
+  return c.filter(x=>x[0]-c[0][0]<9).map(x=>ST[x[1]]);   // coincident stations (e.g. BL10 / PP16)
+}
+function tap(cx,cy){
+  const wx=(cx-tx)/s, wy=(cy-ty)/s, near=stationsNear(wx,wy);
+  if(!near.length){closePop();return;}
+  if(near.length===1){pick(near[0]);return;}
+  closePop(); popEl=document.createElement('div'); popEl.className='pop';
+  popEl.style.left=(CO[near[0].id][0]*W)+'px'; popEl.style.top=(CO[near[0].id][1]*W+14/s)+'px';
+  popEl.innerHTML='<p>ตรงนี้มีหลายสาย เลือกสายที่จะใช้</p>';
+  near.forEach(st=>{const b=document.createElement('button');b.innerHTML=`${code(st.id)}<span>${st.th}</span>`;b.onclick=ev=>{ev.stopPropagation();closePop();pick(st);};popEl.appendChild(b);});
+  popEl.addEventListener('pointerdown',e=>e.stopPropagation()); world.appendChild(popEl);
+}
+function pick(st,slot){
+  if(slot==='A'){A=st; if(B&&B.id===A.id)B=null;}
+  else if(slot==='B'){B=st; if(A&&A.id===B.id)A=null;}
+  else if(!A)A=st; else if(!B){ if(st.id===A.id)return Promise.resolve(); B=st; } else {A=st;B=null;}
+  const both=!!(A&&B); if(both)expanded=false; return render().then(()=>{if(both)fitRoute();});
+}
+
+/* ---------- route on the map + pins ---------- */
+let pins=[]; const pinAt={A:null,B:null};
+function drawRoute(){
+  const svgEl=$('#rsvg'); svgEl.innerHTML=''; const RT=PLAN?PLAN.route:null; if(!RT)return;
+  const NS='http://www.w3.org/2000/svg', el=(t,a,st)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(st)e.style.stroke=st;svgEl.appendChild(e);return e;};
+  el('rect',{x:0,y:0,width:W,height:W,class:'dim'});
+  const pts=l=>l.pts.map(p=>p.join(',')).join(' ');
+  RT.legs.forEach(l=>el('polyline',{points:pts(l),class:'cas'}));
+  RT.legs.forEach(l=>el('polyline',{points:pts(l),class:'seg'+(l.walk?' walk':'')},l.walk?null:PAL[l.line].ring));
+  RT.legs.forEach(l=>{if(!l.walk)l.stops.slice(1,-1).forEach(id=>el('circle',{cx:CO[id][0]*W,cy:CO[id][1]*W,r:4,class:'st'}));});
+  const xf=new Set();RT.legs.forEach(l=>{if(l.walk){xf.add(l.from);xf.add(l.to);}});
+  RT.legs.forEach((l,i)=>{if(!l.walk&&i>0&&!RT.legs[i-1].walk)xf.add(l.from);});
+  xf.forEach(id=>{if(id!==A.id&&id!==B.id)el('circle',{cx:CO[id][0]*W,cy:CO[id][1]*W,r:7,class:'xf'});});
+}
+function fitBox(x0,y0,x1,y1,maxS,pad=[0,0,0,0]){   // map box -> free screen area, less pad [top,right,bottom,left] in screen px
+  const f=freeRect(), fx0=f.x0+pad[3], fy0=f.y0+pad[0], fx1=f.x1-pad[1], fy1=f.y1-pad[2];
+  const aw=Math.max(40,fx1-fx0), ah=Math.max(40,fy1-fy0), bw=Math.max(60,x1-x0), bh=Math.max(60,y1-y0);
+  s=clampS(Math.min(maxS,aw/bw,ah/bh)); tx=(fx0+fx1)/2-(x0+x1)/2*s; ty=(fy0+fy1)/2-(y0+y1)/2*s; apply();
+}
+function fitRoute(){
+  const RT=PLAN&&PLAN.route; if(!RT)return; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  RT.legs.forEach(l=>l.pts.forEach(([x,y])=>{x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);}));
+  fitBox(x0,y0,x1,y1,1.6,[78,46,12,46]);   // pins and their labels stand above the stations
+}
+function fitAll(){fitBox(80,40,W-80,W-40,1);}
+function drawPins(){
+  pins.forEach(p=>p.remove()); pins=[];
+  for(const[k,st]of[['A',A],['B',B]]){
+    const was=pinAt[k]; pinAt[k]=st&&st.id; if(!st)continue; const[x,y]=CO[st.id];
+    const pin=document.createElement('div');pin.className='pin '+k.toLowerCase()+(was!==st.id&&ready?' new':'');pin.style.cssText=`left:${x*W}px;top:${y*W}px`;
+    pin.innerHTML=`<span class="lbl">${st.th}</span><span class="tear"></span><i>${k}</i>`;
+    world.append(pin);pins.push(pin);
+  }
+}
+
+/* ---------- top card ---------- */
+function renderBar(){
+  const next=!A?'A':(!B?'B':null);
+  const row=(k,st)=>{const nm=k==='A'?'ต้นทาง':'ปลายทาง';
+    return`<div class="row${next===k?' next':''}" data-slot="${k}"><span class="mk ${k.toLowerCase()}"></span><button class="tx"><span class="rl">${nm}${st?` ${code(st.id)}`:''}</span>`+
+      (st?`<span class="nm">${st.th}</span></button><button class="x" data-clr="${k}" aria-label="ล้าง${nm}">${ICON.close}</button>`
+         :`<span class="nm ph">${next===k?'แตะสถานีบนแผนที่':'ยังไม่ได้เลือก'}</span></button>`)+`</div>`;};
+  const bar=$('#bar');
+  bar.innerHTML=`<div class="rows">${row('A',A)}${row('B',B)}</div>`+(A&&B?`<button id="swap" aria-label="สลับต้นทางกับปลายทาง">${ICON.swap}</button>`:'');
+  bar.querySelectorAll('.row').forEach(r=>r.onclick=e=>{
+    const c=e.target.closest('[data-clr]'); if(c){if(c.dataset.clr==='A')A=null;else B=null; expanded=false; render(); return;}
+    openSearch(r.dataset.slot);
+  });
+  const sw=$('#swap'); if(sw)sw.onclick=()=>{[A,B]=[B,A];render();};
+  $('#top').classList.toggle('compact',!!(A&&B));
+  $('#prefbtn').innerHTML=`${ICON.card}<span><b>${who()[2]}</b> ${cardsShort()}</span>`;
+  $('#prefbtn').setAttribute('aria-label',`บัตรของฉัน: ${who()[1]}, ${cardsShort()}`);
+}
+
+/* ---------- bottom sheet ---------- */
+const coarse=window.matchMedia?matchMedia('(pointer: coarse)').matches:true;
+function recent(){try{return JSON.parse(localStorage.getItem('recent-trips')||'[]').filter(([a,b])=>ST[a]&&ST[b]);}catch(e){return[];}}
+function pushRecent(a,b){const r=recent().filter(([x,y])=>!(x===a&&y===b));r.unshift([a,b]);try{localStorage.setItem('recent-trips',JSON.stringify(r.slice(0,6)));}catch(e){}}
+const recentHtml=n=>{const R=recent().slice(0,n);return R.length?`<div class="recent">${R.map(([a,b])=>`<button class="rt" data-a="${a}" data-b="${b}"><span>${ST[a].th}</span>${ICON.arrow}<span>${ST[b].th}</span></button>`).join('')}</div>`:'';};
+function wireRecent(root,after){root.querySelectorAll('.rt').forEach(b=>b.onclick=()=>{A=ST[b.dataset.a];B=ST[b.dataset.b];expanded=false;if(after)after();render().then(fitRoute);});}
+
+function guideHtml(){
+  const next=!A?'A':'B';
+  const li=(state,n,html)=>`<li class="${state}"><span class="gn">${state==='done'?ICON.check:n}</span><div>${html}</div></li>`;
+  const hint=coarse?'ใช้สองนิ้วซูม ลากเพื่อเลื่อนแผนที่':'ลากเพื่อเลื่อน หมุนล้อเมาส์เพื่อซูม';
+  const s1=A?li('done',1,`<div class="gt">ขึ้นรถที่ <b>${A.th}</b> ${code(A.id)}</div>`)
+            :li(next==='A'?'now':'',1,`<div class="gt">แตะสถานีที่จะขึ้นรถ</div>${next==='A'?`<div class="gs">${hint}</div>`:''}`);
+  const s2=B?li('done',2,`<div class="gt">ลงที่ <b>${B.th}</b> ${code(B.id)}</div>`)
+            :li(next==='B'?'now':'',2,`<div class="gt">แตะสถานีที่จะลง</div>${next==='B'?`<div class="gs">${hint}</div>`:''}`);
+  const s3=li('',3,`<div class="gt">ดูค่าโดยสาร</div><div class="gs">คิดราคา${who()[1]} จ่ายด้วย ${cardsShort()}</div>`);
+  const rec=!A&&!B?recentHtml(3):'';
+  return`<ol class="guide">${s1}${s2}${s3}</ol><button class="btn" id="srch" aria-keyshortcuts="/">${ICON.search}ค้นหาชื่อสถานีแทน${coarse?'':'<kbd aria-hidden="true">/</kbd>'}</button>`+
+    (rec?`<div class="rh">เส้นทางล่าสุด</div>${rec}`:'')+installHtml();
+}
+function stubBg(rt){
+  const c=rt.legs.filter(l=>!l.walk).map(l=>PAL[l.line].ring);
+  if(!c.length)return'var(--ink-2)'; if(c.length===1)return c[0];
+  return`linear-gradient(to bottom,${c.map((x,i)=>`${x} ${(i*100/c.length).toFixed(1)}% ${((i+1)*100/c.length).toFixed(1)}%`).join(',')})`;
+}
+function stripHtml(rt,pf){
+  const L=rt.legs, out=[]; let pi=0, prevOp=null;
+  const WALK='repeating-linear-gradient(to bottom,var(--ink-2) 0 4px,transparent 4px 9px)';
+  const tagFor=op=>{if(op===prevOp)return'';prevOp=op;const p=pf&&pf.parts[pi]&&pf.parts[pi].op===op?pf.parts[pi++]:null;
+    return`<span class="sn-p">${op}${p?` <b>${p.price}</b> บาท`:''}</span>`;};
+  const row=(up,dn,nc,node,html,tag)=>`<li class="sn" style="--up:${up};--dn:${dn};--nc:${nc}"><span class="rail"><i class="node ${node}"></i></span><div class="sn-b">${html}</div>${tag||''}</li>`;
+  L.forEach((l,i)=>{
+    const prev=L[i-1], next=L[i+1];
+    if(l.walk){
+      const t=!prev?`เดินจาก <b>${ST[l.from].th}</b> ${code(l.from)} ตามทางเชื่อม`:!next?`เดินไป <b>${ST[l.to].th}</b> ${code(l.to)} ตามทางเชื่อม`:'เดินเปลี่ยนสาย ตามทางเชื่อม';
+      out.push(`<li class="sn wk" style="--up:${prev?WALK:'transparent'};--dn:${next?WALK:'transparent'}"><span class="rail"></span><div class="sn-b"><div class="sn-s">${t}</div></div></li>`);return;}
+    const c=PAL[l.line].ring, ride=`<div class="sn-s">${linePill(l.line)}<span>นั่ง ${l.stops.length-1} สถานี</span></div>`, tag=tagFor(opOf(l.line));
+    if(!prev||prev.walk) out.push(row(prev?WALK:'transparent',c,c,'',`<div class="sn-t">ขึ้นที่ <b>${ST[l.from].th}</b> ${code(l.from)}</div>${ride}`,tag));
+    else out.push(row(PAL[prev.line].ring,c,'var(--ink)','xf',`<div class="sn-t">เปลี่ยนสายที่ <b>${ST[l.from].th}</b> ${code(l.from)}</div>${ride}`,tag));
+    if(!next||next.walk) out.push(row(c,next?WALK:'transparent',c,next?'':'end',`<div class="sn-t">ลงที่ <b>${ST[l.to].th}</b> ${code(l.to)}</div>`));
+  });
+  return`<ol class="strip">${out.join('')}</ol>`;
+}
+const TYPES=[['บุคคลทั่วไป','adult'],['นักเรียน / นักศึกษา','student'],['ผู้สูงอายุ','senior'],['เด็ก','child'],['ตั๋วเที่ยวเดียว / เหรียญ','single']];
+function renderSheet(fresh){
+  const body=$('#sbody'), grab=$('#grab');
+  grab.disabled=!(A&&B); grab.setAttribute('aria-expanded',String(!!(A&&B)&&expanded));
+  if(!(A&&B)){
+    body.innerHTML=guideHtml();
+    $('#srch').onclick=()=>openSearch(!A?'A':'B'); wireRecent(body); wireInstall(); return;
+  }
+  if(!PLAN){   // only if the calculation itself failed (the Rust core in the app, or a bug)
+    body.innerHTML=`<div class="warnbox">คำนวณค่าโดยสารไม่สำเร็จ <button class="link" id="retry">ลองอีกครั้ง</button></div>`;
+    $('#retry').onclick=()=>render(); return;
+  }
+  const r=PLAN.fare, rt=PLAN.route, pf=PLAN.price, t=r.total||{}, missing=r.kind==='missing';
+  const walkOnly=r.kind==='cross'&&r.legs.every(l=>l.from===l.to);   // e.g. Mo Chit <-> Chatuchak Park
+  const price=missing?null:pf.total;
+  const ticket=`<div class="ticket${fresh?' new':''}"><div class="tk-route" style="--stub:${rt?stubBg(rt):'var(--ink-2)'}">`+
+    `<div class="tk-stop a"><span class="mk a"></span><span class="tk-name">${A.th} ${code(A.id)}</span></div>`+
+    `<div class="tk-stop"><span class="mk b"></span><span class="tk-name">${B.th} ${code(B.id)}</span></div></div>`+
+    `<div class="tk-fare" aria-label="${price!=null?`ค่าโดยสาร ${price} บาท`:'ยังไม่มีราคา'}"><div class="tk-price">${price!=null?price:'—'}</div><div class="tk-unit">บาท</div></div></div>`;
+  const xfers=rt?Math.max(0,rt.legs.filter(l=>!l.walk).length-1):(t.transfers||0);   // times you change trains, as drawn
+  const meta=walkOnly?'':`<div class="meta">${t.mins!=null?`<span>${ICON.clock}ประมาณ ${t.mins} นาที</span>`:''}${t.stops?`<span>${ICON.stops}${t.stops} สถานี</span>`:''}<span>${ICON.change}${xfers?`เปลี่ยนสาย ${xfers} ครั้ง`:'ไม่ต้องเปลี่ยนสาย'}</span></div>`;
+  let warn='', whoRow='';
+  if(missing) warn=`<div class="warnbox">ยังไม่มีข้อมูลราคาของคู่สถานีนี้ ข้อมูลยังเก็บไม่ครบ</div>`;
+  else if(walkOnly) warn=`<div class="info">สองสถานีนี้มีทางเดินเชื่อมถึงกัน ไม่ต้องนั่งรถไฟ</div>`;
+  else if(price==null) warn=`<div class="warnbox">บัตรที่เลือกไว้ใช้กับ ${[...new Set(pf.missing)].join(' และ ')} ไม่ได้ กด “เปลี่ยนบัตร” เพื่อเลือกบัตรที่มี</div>`;
+  if(!missing&&!walkOnly){const used=[...new Set(pf.parts.map(x=>CARDSHORT[x.card]))].join(' + ');
+    whoRow=`<div class="who"><span>ราคา${who()[1]}${used?` จ่ายด้วย ${used}`:''}</span><button class="link" id="prefl">เปลี่ยนบัตร</button></div>`;}
+  const more=`<button class="btn" id="more" aria-expanded="${expanded}" aria-controls="sbody">${expanded?'ซ่อนวิธีเดินทาง':'ดูวิธีเดินทาง'}${ICON.chev}</button>`;
+  let details='';
+  if(expanded){
+    details+=`<h4>วิธีเดินทาง</h4>`+(rt?stripHtml(rt,missing?null:pf):'');
+    if(!missing){
+      if(pf.parts.length>1)details+=`<h4>ค่าโดยสารแต่ละช่วง</h4><div class="box">${pf.parts.map(x=>`<div class="fr"><span><b>${x.op}</b> ${ST[x.from].th} ถึง ${ST[x.to].th}<small>${CARDNAME[x.card]}</small></span><span class="num">${x.price} บาท</span></div>`).join('')}<div class="fr tot"><span>รวม</span><span class="num">${pf.total!=null?pf.total+' บาท':'—'}</span></div></div>`;
+      if(r.kind==='cross'&&pf.parts.length>1)details+=`<div class="warnbox">ราคานี้คือ BTS กับ MRT รวมกัน (เปลี่ยนระบบที่ ${r.via}) ไม่ใช่ราคาประกาศของผู้ให้บริการ</div>`;
+      details+=`<h4>ราคาทุกประเภท</h4><div class="types">${TYPES.map(([n,k])=>`<div class="ty${k===PREF.who?' on':''}"><span>${n}</span><b>${t[k]==null?'—':t[k]}</b></div>`).join('')}</div>`;
+    }
+    details+=`<p class="note">${A.op==='BTS'&&r.kind==='direct'?'BTS ไม่มีราคาเด็ก ':''}เส้นทางที่แสดงเป็นการประมาณ บางคู่สถานีผู้ให้บริการอาจคิดราคาจากเส้นทางอื่น ${sourceNote(D)} ทั้งสองเว็บไม่ได้แยกราคา Rabbit กับ EMV <a href="table.html?from=${A.id}">ดูราคาจาก${A.th}ไปทุกสถานี</a></p>`;
+  }
+  body.innerHTML=ticket+warn+meta+whoRow+more+details;
+  $('#more').onclick=toggleExpand; const pl=$('#prefl'); if(pl)pl.onclick=openPref;
+}
+function toggleExpand(){if(!(A&&B&&PLAN))return;expanded=!expanded;renderSheet(false);save();layout();}
+/* the handle: tap or swipe up/down */
+const grab=$('#grab'); let gy=null;
+grab.addEventListener('pointerdown',e=>{gy=e.clientY;try{grab.setPointerCapture(e.pointerId);}catch(_){}});
+grab.addEventListener('pointerup',e=>{if(gy==null)return;const dy=e.clientY-gy;gy=null;
+  if(Math.abs(dy)<10)toggleExpand(); else if(dy<0&&!expanded)toggleExpand(); else if(dy>0&&expanded)toggleExpand();});
+grab.addEventListener('click',e=>{if(e.detail===0)toggleExpand();});   // keyboard
+
+function save(){if(!ready)return;try{sessionStorage.setItem('fare-state',JSON.stringify({A:A&&A.id,B:B&&B.id,x:expanded,v:[s,tx,ty]}));}catch(e){}}
+// the address shows the trip, so it can be bookmarked or shared: index.html?from=N8&to=BL26
+function syncUrl(){
+  if(!ready||IS_TAURI)return;
+  const q=A&&B?`?from=${A.id}&to=${B.id}`:A?`?from=${A.id}`:'';
+  if(location.search!==q)try{history.replaceState(null,'',q||location.pathname);}catch(e){}
+}
+// tell screen readers what just changed
+let said='';
+function announce(){
+  let m='';
+  if(A&&B){const pf=PLAN&&PLAN.price;
+    m=`${A.th} ไป ${B.th} `+(!PLAN?'คำนวณค่าโดยสารไม่สำเร็จ':PLAN.fare.kind==='missing'?'ยังไม่มีข้อมูลราคา':pf&&pf.total!=null?`ค่าโดยสาร ${pf.total} บาท`:'บัตรที่เลือกใช้กับเส้นทางนี้ไม่ได้');}
+  else if(A)m=`ต้นทาง ${A.th} ต่อไปเลือกสถานีปลายทาง`;
+  else if(B)m=`ปลายทาง ${B.th} ต่อไปเลือกสถานีต้นทาง`;
+  if(m!==said){said=m;$('#live').textContent=m;}
+}
+let renderSeq=0, lastTrip='';
+async function render(){
+  const v=++renderSeq; await computePlan(); if(v!==renderSeq)return;
+  const trip=A&&B?A.id+'>'+B.id:'';
+  if(trip&&PLAN)pushRecent(A.id,B.id);
+  drawRoute();drawPins();renderBar();renderSheet(ready&&trip!==lastTrip);lastTrip=trip;save();syncUrl();announce();layout();
+  $('#fit').innerHTML=ICON.fit; $('#fit').setAttribute('aria-label',PLAN&&PLAN.route?'ดูทั้งเส้นทาง':'ดูทั้งแผนที่');
+}
+
+/* ---------- dialogs: focus goes in, the page behind is inert, focus comes back ---------- */
+const BEHIND=['#vp','#mapmsg','#top','#ctl','#sheet'].map(x=>$(x));
+const setInert=on=>BEHIND.forEach(el=>{el.inert=on;});
+
+/* ---------- search ---------- */
+let slot=null, searchFrom=null;
+const SR=$('#search');
+function openSearch(sl){
+  slot=sl; if(!SR.classList.contains('open'))searchFrom=document.activeElement;
+  SR.classList.add('open'); setInert(true); $('#sq').value='';
+  $('#slabel').textContent=sl==='B'?'เลือกสถานีปลายทาง (ที่จะลง)':'เลือกสถานีต้นทาง (ที่จะขึ้นรถ)';
+  fill(''); setTimeout(()=>$('#sq').focus(),50);
+}
+function closeSearch(back=true){
+  if(!SR.classList.contains('open'))return;
+  SR.classList.remove('open'); setInert(false);
+  if(back&&searchFrom&&searchFrom.isConnected)searchFrom.focus(); searchFrom=null;
+}
+function fill(q){
+  q=norm(q); const by={};
+  D.stations.forEach(st=>{if(q&&!(norm(st.th).includes(q)||norm(st.en).includes(q)||norm(st.id).includes(q)))return;(by[st.lines[0]]=by[st.lines[0]]||[]).push(st);});
+  const rec=!q?recentHtml(4):'';
+  const list=Object.keys(LN).filter(k=>by[k]).map(k=>`<div class="grp"><i style="background:${PAL[k].ring}"></i>${LN[k][0]}</div>`+
+    by[k].map(st=>`<div class="it" data-id="${st.id}" role="button" tabindex="0">${code(st.id)}<div class="nm"><div class="th">${st.th}</div>${st.en?`<div class="en" lang="en">${st.en}</div>`:''}</div></div>`).join('')).join('');
+  const typed=UI.esc($('#sq').value);
+  $('#sl').innerHTML=(rec?`<div class="grp">เส้นทางล่าสุด</div>${rec}`:'')+(list||`<div class="empty">ไม่พบสถานีที่ชื่อ “${typed}” ลองพิมพ์ชื่อสั้นลง หรือพิมพ์รหัส เช่น N8</div>`);
+  wireRecent($('#sl'),()=>closeSearch(false));
+}
+function choose(it){
+  const st=ST[it.dataset.id], sl=slot; closeSearch(false);
+  pick(st,sl).then(()=>{const b=$(`#bar [data-slot=${sl}] .tx`);if(b)b.focus();});
+  if(!(A&&B))centerOn(CO[st.id][0]*W,CO[st.id][1]*W,Math.max(s,0.7));
+}
+$('#sq').oninput=e=>fill(e.target.value);
+$('#sq').onkeydown=e=>{
+  if(e.key==='Enter'){const it=$('#sl .it');if(it)choose(it);}
+  else if(e.key==='ArrowDown'){const it=$('#sl .it');if(it){e.preventDefault();it.focus();}}
+};
+$('#sx').onclick=()=>closeSearch();
+$('#sl').onclick=e=>{const it=e.target.closest('.it');if(it)choose(it);};
+$('#sl').onkeydown=e=>{
+  const it=e.target.closest('.it'); if(!it)return;
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();choose(it);}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();
+    const all=[...$('#sl').querySelectorAll('.it')], n=all[all.indexOf(it)+(e.key==='ArrowDown'?1:-1)];
+    if(n)n.focus(); else if(e.key==='ArrowUp')$('#sq').focus();}
+};
+
+/* ---------- my cards + display settings ---------- */
+const modal=$('#modal'), mbox=$('#mbox'); let modalFrom=null;
+function openModal(label,html){
+  if(!modal.classList.contains('open'))modalFrom=document.activeElement;
+  mbox.setAttribute('aria-label',label); mbox.innerHTML=html;
+  modal.classList.add('open'); setInert(true); mbox.focus();
+}
+function closeModal(){
+  if(!modal.classList.contains('open'))return;
+  modal.classList.remove('open'); setInert(false);
+  if(modalFrom&&modalFrom.isConnected)modalFrom.focus(); modalFrom=null;
+}
+function openPref(){
+  openModal('บัตรของฉัน',`<div class="mh"><h2>บัตรของฉัน</h2><button class="x" id="pclose" aria-label="ปิด">${ICON.close}</button></div>
+  <p class="msub">แอปจะคิดค่าโดยสารตามที่เลือก และจำไว้ในเครื่องนี้</p>
+  <h3>ผู้โดยสาร</h3>`+WHO.map(([k,n,,d])=>`<label class="opt${PREF.who===k?' on':''}"><input type="radio" name="who" value="${k}"${PREF.who===k?' checked':''}><span>${n}${d?`<small>${d}</small>`:''}</span></label>`).join('')+
+  `<h3>บัตรที่มี<small>เลือกได้หลายใบ ถ้ามีหลายใบ แอปจะใช้ใบที่ถูกที่สุด</small></h3>`+CARDS.map(([k,n,,d])=>`<label class="opt${PREF.cards[k]?' on':''}"><input type="checkbox" data-card="${k}"${PREF.cards[k]?' checked':''}><span>${n}<small>${d}</small></span></label>`).join('')+
+  `<h3>หน้าจอ</h3><div class="seg" role="radiogroup" aria-label="โหมดสี">${[['auto','ตามเครื่อง'],['light','สว่าง'],['dark','มืด']].map(([k,n])=>`<button role="radio" aria-checked="${theme.mode===k}" data-th="${k}" class="${theme.mode===k?'on':''}">${n}</button>`).join('')}</div>
+  <p class="note">เว็บ BTS และ BEM ไม่ได้แยกราคา Rabbit หรือ EMV แอปจึงใช้ราคา “เติมเงิน” ของ BTS และราคา “บัตรโดยสาร” ของ MRT</p><button class="btn primary" id="pdone">เสร็จ</button>`);
+  // update in place, so keyboard focus stays on the option just changed
+  const sync=()=>mbox.querySelectorAll('.opt').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
+  mbox.querySelectorAll('input[name=who]').forEach(i=>i.onchange=()=>{PREF.who=i.value;savePref();sync();render();});
+  mbox.querySelectorAll('input[data-card]').forEach(i=>i.onchange=()=>{PREF.cards[i.dataset.card]=i.checked;savePref();sync();render();});
+  mbox.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{theme.set(b.dataset.th);
+    mbox.querySelectorAll('[data-th]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on));});});
+  $('#pdone').onclick=closeModal; $('#pclose').onclick=closeModal;
+}
+modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
+$('#prefbtn').onclick=openPref;
+addEventListener('keydown',e=>{
+  if(e.key==='Escape'){if(modal.classList.contains('open'))closeModal();else if(SR.classList.contains('open'))closeSearch();else closePop();return;}
+  const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
+  if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!typing&&!modal.classList.contains('open')&&!SR.classList.contains('open')){e.preventDefault();openSearch(!A?'A':'B');}
+});
+
+/* ---------- install as an app (Android prompt / iOS instructions), offered under the steps ---------- */
+const isStandalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
+const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+let installEvt=null;
+const dismissed=()=>{try{return!!localStorage.getItem('install-dismissed');}catch(e){return true;}};
+const canInstall=()=>!IS_TAURI&&!isStandalone()&&(!!installEvt||isIOS)&&!dismissed();
+const installHtml=()=>`<div class="inst" id="instcard"${canInstall()?'':' hidden'}>${ICON.down}<div class="inst-t"><b>ติดตั้งเป็นแอป</b><small>เปิดจากหน้าจอโฮม ใช้ได้แม้ไม่มีเน็ต</small></div>`+
+  `<button class="btn primary sm" id="install">ติดตั้ง</button><button class="x" id="instx" aria-label="ไม่ต้องแสดงอีก">${ICON.close}</button></div>`;
+function showInstall(){const c=$('#instcard');if(c){c.hidden=!canInstall();layout();}}
+function dismissInstall(){try{localStorage.setItem('install-dismissed','1');}catch(e){} showInstall();}
+function wireInstall(){const ib=$('#install');if(!ib)return;ib.onclick=doInstall;$('#instx').onclick=dismissInstall;}
+async function doInstall(){
+  if(installEvt){installEvt.prompt();await installEvt.userChoice;installEvt=null;showInstall();return;}
+  openModal('ติดตั้งแอป',`<div class="mh"><h2>ติดตั้งลง iPhone / iPad</h2><button class="x" id="iclose" aria-label="ปิด">${ICON.close}</button></div><p class="msub">เปิดหน้านี้ใน Safari แล้วทำตามนี้</p>
+   <ol class="ios-steps"><li>แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น)</li><li>เลื่อนลง แล้วเลือก <b>“เพิ่มไปยังหน้าจอโฮม”</b></li><li>แตะ <b>เพิ่ม</b> ไอคอน “Next Station” จะอยู่บนหน้าจอโฮม เปิดเต็มจอและใช้ได้แม้ไม่มีเน็ต</li></ol>
+   <button class="btn primary" id="idone">เข้าใจแล้ว</button><p class="note" style="text-align:center"><button class="link" id="inever">ไม่ต้องแสดงปุ่มนี้อีก</button></p>`);
+  $('#idone').onclick=closeModal; $('#iclose').onclick=closeModal;
+  $('#inever').onclick=()=>{closeModal();dismissInstall();};
+}
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;showInstall();});
+addEventListener('appinstalled',()=>{installEvt=null;showInstall();});
+
+/* ---------- layout bookkeeping ---------- */
+function layout(){
+  const h=$('#sheet').offsetHeight, root=document.documentElement.style;
+  root.setProperty('--sheet-h',(wide()?0:h)+'px'); root.setProperty('--top-h',$('#top').offsetHeight+'px');
+  $('#ctl').classList.toggle('hide',!wide()&&h>innerHeight*.55);
+  if(!mapmsg.hidden)placeMsg();
+}
+if('ResizeObserver' in window){const ro=new ResizeObserver(layout);ro.observe($('#sheet'));ro.observe($('#top'));}
+$('#zi').innerHTML=ICON.plus; $('#zo').innerHTML=ICON.minus; $('#sx').innerHTML=ICON.back;
+
+/* ---------- start ---------- */
+theme.apply();
+const homeView=()=>{s=clampS(Math.min(0.55,innerWidth/W*2.2));centerOn(0.5*W,0.52*W);};
+homeView();
+let restored=false;
+try{ // after a reload: same stations, same view
+  const sv=JSON.parse(sessionStorage.getItem('fare-state')||'null');
+  if(sv){A=ST[sv.A]||null;B=ST[sv.B]||null;expanded=!!sv.x;if(sv.v){s=sv.v[0];tx=sv.v[1];ty=sv.v[2];apply();restored=true;}}
+}catch(e){}
+{ // a link like ?from=N8&to=BL26 opens that trip
+  const q=new URLSearchParams(location.search), qa=ST[(q.get('from')||'').toUpperCase()]||null, qb=ST[(q.get('to')||'').toUpperCase()]||null;
+  if((qa||qb)&&!(A===qa&&B===(qb===qa?null:qb))){A=qa;B=qb===qa?null:qb;expanded=false;restored=false;}
+}
+ready=true; render().then(()=>{if(!restored){if(A&&B)fitRoute();else if(A||B){const st=A||B;centerOn(CO[st.id][0]*W,CO[st.id][1]*W,0.8);}else homeView();}});
+if(!IS_TAURI && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(()=>{});
+window.__app={setPref:(w,c)=>{PREF.who=w;if(c)Object.assign(PREF.cards,c);savePref();return render();},pick:id=>pick(ST[id]),state:()=>({A,B,s,tx,ty}),tap,
+  clear:()=>{A=B=null;expanded=false;return render();},setTheme:t=>theme.set(t),zoomTo:(x,y,z)=>centerOn(x,y,z),isTauri:IS_TAURI};

@@ -1,8 +1,14 @@
 // Offline support for the installed web app (iOS + Android).
-// V is rewritten by scraper/build_data.py with a hash of the app files, so a new build replaces the old cache.
-const V='fare-51d8346bfc';
-const FILES=['./','index.html','table.html','data.js','coords.js','route.js','core.js','map.jpg','manifest.webmanifest',
-  'icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
+// V is rewritten by tools/build_data.py with a hash of the app files, so a new build replaces the old cache.
+// FILES are stored at install; map tiles are cached the first time they are viewed.
+const V='fare-e1464c6899';
+const FILES=['./','index.html','table.html','manifest.webmanifest',
+  'css/base.css','css/app.css','css/table.css',
+  'js/data.js','js/coords.js','js/route.js','js/core.js','js/tiles.js','js/ui.js','js/app.js','js/table.js',
+  'map/light.webp','map/dark.webp',
+  'img/icon-192.png','img/icon-512.png','img/icon-maskable-512.png','img/apple-touch-icon.png',
+  'fonts/plex-looped-400-thai.woff2','fonts/plex-looped-400-latin.woff2','fonts/plex-looped-600-thai.woff2',
+  'fonts/plex-looped-600-latin.woff2','fonts/plex-thai-600-thai.woff2'];
 
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(

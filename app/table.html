@@ -1,215 +1,65 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" data-theme="light">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1e4b9c">
+<meta name="theme-color" content="#ffffff">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="img/icon-192.png">
+<link rel="apple-touch-icon" href="img/apple-touch-icon.png">
+<link rel="preload" href="fonts/plex-looped-400-thai.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<title>Next Station · ตารางค่ารถไฟฟ้า BTS + MRT</title>
-<style>
-:root{--bg:#f4f1ea;--card:#fffdf8;--ink:#1d2433;--mute:#667085;--line:#e4ded0;--acc:#1e4b9c;--warn:#b45309}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Sarabun","Noto Sans Thai",system-ui,sans-serif}
-header{padding:18px 16px 8px;max-width:920px;margin:auto}
-h1{margin:0;font-size:22px;letter-spacing:-.01em}
-.sub{color:var(--mute);font-size:14px}
-main{max-width:920px;margin:auto;padding:8px 16px 48px}
-.tabs{display:flex;gap:6px;margin:8px 0 14px}
-.tabs button{flex:1;padding:10px;border:1px solid var(--line);background:var(--card);border-radius:10px;font:inherit;cursor:pointer}
-.tabs button[aria-selected=true]{background:var(--ink);color:#fff;border-color:var(--ink)}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
-.pick{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:end}
-@media(max-width:560px){.pick{grid-template-columns:1fr}.swap{justify-self:center}}
-label{font-size:13px;color:var(--mute);display:block;margin-bottom:4px}
-.sel{position:relative}
-.sel input{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
-.sel input:focus{outline:2px solid var(--acc);outline-offset:1px}
-.list{position:absolute;z-index:10;left:0;right:0;top:100%;margin-top:4px;max-height:320px;overflow:auto;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px #0002;display:none}
-.list.open{display:block}
-.list .grp{padding:6px 12px;font-size:12px;color:var(--mute);background:#faf7f0;position:sticky;top:0;display:flex;align-items:center;gap:6px}
-.list .it{padding:8px 12px;cursor:pointer;display:flex;gap:8px;align-items:center}
-.list .it:hover,.list .it.act{background:#eef3fb}
-.dot{width:10px;height:10px;border-radius:50%;flex:none}
-.code{font-size:12px;color:var(--mute);margin-left:auto}
-.swap{border:1px solid var(--line);background:#fff;border-radius:10px;width:44px;height:44px;font-size:18px;cursor:pointer}
-.res{margin-top:14px}
-.big{font-size:34px;font-weight:700;letter-spacing:-.02em}
-.route{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:6px}
-table{border-collapse:collapse;width:100%}
-th,td{padding:8px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
-th:first-child,td:first-child{text-align:left;white-space:normal}
-th{font-size:13px;color:var(--mute);font-weight:600}
-td.na{color:#bbb}
-.note{font-size:13px;color:var(--mute);margin-top:10px}
-.warn{color:var(--warn)}
-.legs{margin:10px 0;padding:10px 12px;background:#faf7f0;border-radius:10px;font-size:14px}
-.pill{display:inline-block;padding:1px 8px;border-radius:99px;font-size:12px;color:#fff}
-.tblwrap{overflow:auto;max-height:70vh;border:1px solid var(--line);border-radius:10px;margin-top:10px;background:#fff}
-.tblwrap th{position:sticky;top:0;background:#faf7f0}
-.filter{display:flex;gap:8px;margin-top:10px}
-.filter input,.filter select{padding:9px 10px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff}
-.filter input{flex:1}
-</style>
+<meta name="description" content="ตารางค่าโดยสาร BTS และ MRT จากสถานีที่เลือกไปทุกสถานี">
+<title>ตารางค่าโดยสาร · Next Station</title>
+<script>/* pick the theme before the first paint so dark mode never flashes white */
+(function(){var t='auto';try{t=localStorage.getItem('theme')||'auto'}catch(e){}
+var d=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
+document.documentElement.setAttribute('data-theme',d?'dark':'light');
+var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#10182b':'#ffffff';})();</script>
+<link rel="stylesheet" href="css/base.css">
+<link rel="stylesheet" href="css/table.css">
 </head>
 <body>
-<header>
-  <h1>ค่าโดยสาร BTS + MRT ทุกสาย <a href="index.html" style="font-size:14px;font-weight:400">← กลับไปแผนที่</a></h1>
-  <div class="sub" id="meta"></div>
-</header>
-<main>
-  <div class="tabs" role="tablist">
-    <button role="tab" aria-selected="true" data-t="calc">คำนวณค่าโดยสาร</button>
-    <button role="tab" aria-selected="false" data-t="table">ตารางจากสถานีต้นทาง</button>
-  </div>
+<div class="wrap">
+  <header class="tb">
+    <a class="back" href="index.html" id="back"></a>
+    <button class="round" id="themebtn"></button>
+  </header>
 
-  <section id="calc">
-    <div class="card">
-      <div class="pick">
-        <div class="sel" id="selA"><label>ต้นทาง</label><input placeholder="พิมพ์ชื่อสถานี หรือรหัส เช่น หมอชิต, N8" autocomplete="off"><div class="list"></div></div>
-        <button class="swap" id="swap" title="สลับ" aria-label="สลับต้นทางปลายทาง">⇄</button>
-        <div class="sel" id="selB"><label>ปลายทาง</label><input placeholder="พิมพ์ชื่อสถานี หรือรหัส" autocomplete="off"><div class="list"></div></div>
+  <main>
+    <h1>ตารางค่าโดยสาร</h1>
+    <p class="lead">เลือกสถานีต้นทาง แล้วดูราคาไปทุกสถานี BTS และ MRT แตะชื่อปลายทางเพื่อดูเส้นทางบนแผนที่</p>
+
+    <div class="field">
+      <label for="oq">จากสถานี</label>
+      <div class="combo">
+        <input id="oq" type="text" role="combobox" aria-expanded="false" aria-controls="olist" aria-autocomplete="list" autocomplete="off" enterkeyhint="go" placeholder="พิมพ์ชื่อสถานี หรือรหัส เช่น สยาม, N8">
+        <div id="olist" class="olist" role="listbox" aria-label="สถานี" hidden></div>
       </div>
-      <div class="res" id="res"></div>
     </div>
-  </section>
 
-  <section id="table" hidden>
-    <div class="card">
-      <div class="pick" style="grid-template-columns:1fr">
-        <div class="sel" id="selT"><label>สถานีต้นทาง</label><input placeholder="เลือกสถานีต้นทาง" autocomplete="off"><div class="list"></div></div>
-      </div>
-      <div class="filter">
-        <input id="tf" placeholder="กรองปลายทาง เช่น สยาม, E4">
-        <select id="lf"><option value="">ทุกสาย</option></select>
-      </div>
-      <div id="tres"></div>
+    <div class="field">
+      <span class="lbl" id="wl">ราคาสำหรับ</span>
+      <div class="seg" id="wseg" role="radiogroup" aria-labelledby="wl"></div>
     </div>
-  </section>
 
-  <p class="note">ข้อมูลดึงจากหน้าคำนวณค่าโดยสารของ BEM (MRT) และ BTS ไม่ใช่ราคาประกาศอย่างเป็นทางการของแอปนี้ ราคา BTS ที่ว่า "เติมเงิน" คือชื่อบัตรตามเว็บ BTS ส่วน MRT ที่ว่า "บัตร" คือบัตรโดยสาร MRT เว็บทั้งสองไม่ได้แยกราคา Rabbit หรือ EMV เป็นช่องต่างหาก จึงไม่แสดงแยก การเดินทางข้ามระบบ BTS↔MRT คิดเป็นราคารวมสองฝั่งที่สถานีเชื่อมต่อ (ไม่ใช่ราคาที่ผู้ให้บริการประกาศรวม)</p>
-</main>
-<script src="data.js"></script>
-<script>
-const D=window.DATA, ST={}, LN=D.lines;
-D.stations.forEach(s=>ST[s.id]=s);
-const $=s=>document.querySelector(s);
-const col=s=>LN[s.lines[0]][2];
-const sysOf=s=>s.op;
-const lineNames=s=>s.lines.map(l=>LN[l][0]).join(' / ');
+    <div class="filters">
+      <input id="tf" type="search" autocomplete="off" placeholder="กรองปลายทาง เช่น สยาม, E4" aria-label="กรองปลายทาง">
+      <select id="lf" aria-label="สาย"><option value="">ทุกสาย</option></select>
+    </div>
 
-// ---- fare lookup (returns {adult,student,senior,child,single,mins,stops} or null) ----
-function btsFare(a,b){
-  if(a===b) return {adult:0,student:0,senior:0,child:null,single:0,mins:0,stops:0};
-  const r=D.bts[a+'|'+b]||D.bts[b+'|'+a]; if(!r) return null;
-  return {single:r[0],student:r[1],adult:r[2],senior:r[3],child:null,mins:r[4],stops:r[5],transfers:r[6]};
-}
-function mrtFare(a,b){
-  if(a===b) return {adult:0,student:0,senior:0,child:0,single:0,mins:0,stops:0};
-  const r=D.mrt[a+'|'+b]||D.mrt[b+'|'+a]; if(!r) return null;
-  return {adult:r[0],student:r[1],senior:r[2],child:r[3],single:r[4],mins:r[8],stops:r[9]};
-}
-const add=(x,y)=>(x==null||y==null)?null:x+y;
-function sum(f1,f2){const o={};for(const k of ['adult','student','senior','child','single'])o[k]=add(f1[k],f2[k]);o.mins=add(f1.mins,f2.mins);return o;}
-function fare(aId,bId){
-  const a=ST[aId],b=ST[bId];
-  if(a.op===b.op){const f=(a.op==='BTS'?btsFare:mrtFare)(aId,bId); return f?{kind:'direct',total:f,legs:[{op:a.op,from:aId,to:bId,f}]}:{kind:'missing'};}
-  // BTS <-> MRT: sum through the best interchange
-  let best=null, missing=false;
-  for(const [bt,mr,label] of D.interchanges){
-    const bs=a.op==='BTS'?aId:bId, ms=a.op==='MRT'?aId:bId;
-    const f1=btsFare(bs,bt), f2=mrtFare(mr,ms);
-    if(!f1||!f2){missing=true;continue;}
-    const t=sum(f1,f2); const legs=a.op==='BTS'
-      ?[{op:'BTS',from:aId,to:bt,f:f1},{op:'MRT',from:mr,to:bId,f:mrtFare(mr,bId)},]
-      :[{op:'MRT',from:aId,to:mr,f:mrtFare(aId,mr)},{op:'BTS',from:bt,to:bId,f:btsFare(bt,bId)}];
-    if(!best||t.adult<best.total.adult) best={kind:'cross',total:t,legs,via:label};
-  }
-  return best||{kind:'missing'};
-}
+    <p class="count" id="tcount" role="status"></p>
+    <div id="tres"></div>
 
-// ---- station picker ----
-function picker(root,onPick){
-  const inp=root.querySelector('input'), list=root.querySelector('.list'); let cur=null, act=-1, items=[];
-  const norm=s=>s.toLowerCase().replace(/\s+/g,'');
-  function render(q){
-    q=norm(q||''); const out=[]; items=[]; const byLine={};
-    D.stations.forEach(s=>{
-      if(q && !(norm(s.th).includes(q)||norm(s.en).includes(q)||norm(s.id).includes(q))) return;
-      const k=s.lines[0]; (byLine[k]=byLine[k]||[]).push(s);
-    });
-    Object.keys(LN).forEach(k=>{
-      if(!byLine[k])return;
-      out.push(`<div class="grp"><span class="dot" style="background:${LN[k][2]}"></span>${LN[k][0]}</div>`);
-      byLine[k].forEach(s=>{items.push(s);out.push(`<div class="it" data-i="${items.length-1}"><span class="dot" style="background:${LN[k][2]}"></span><span>${s.th}${s.en?` <small style="color:var(--mute)">${s.en}</small>`:''}</span><span class="code">${s.id}</span></div>`);});
-    });
-    list.innerHTML=out.join('')||'<div class="grp">ไม่พบสถานี</div>'; act=-1;
-  }
-  function choose(s){cur=s;inp.value=`${s.th} (${s.id})`;list.classList.remove('open');onPick(s);}
-  inp.addEventListener('focus',()=>{inp.select();render('');list.classList.add('open');});
-  inp.addEventListener('input',()=>{render(inp.value);list.classList.add('open');});
-  inp.addEventListener('keydown',e=>{
-    const els=[...list.querySelectorAll('.it')];
-    if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();act=Math.max(0,Math.min(els.length-1,act+(e.key==='ArrowDown'?1:-1)));els.forEach((x,i)=>x.classList.toggle('act',i===act));els[act]&&els[act].scrollIntoView({block:'nearest'});}
-    if(e.key==='Enter'){e.preventDefault();const i=act>=0?act:0;if(items[+els[i]?.dataset.i])choose(items[+els[i].dataset.i]);}
-    if(e.key==='Escape')list.classList.remove('open');
-  });
-  list.addEventListener('mousedown',e=>{const it=e.target.closest('.it');if(it){e.preventDefault();choose(items[+it.dataset.i]);}});
-  document.addEventListener('click',e=>{if(!root.contains(e.target))list.classList.remove('open');});
-  return {get:()=>cur,set:s=>{if(s)choose(s);}};
-}
+    <p class="note" id="src"></p>
+  </main>
+</div>
 
-const money=v=>v==null?'<td class="na">—</td>':`<td>${v}</td>`;
-const rowsFor=t=>[['บุคคลทั่วไป','adult'],['นักเรียน/นักศึกษา','student'],['ผู้สูงอายุ','senior'],['เด็ก','child'],['ตั๋วเที่ยวเดียว / เหรียญ','single']].map(([n,k])=>`<tr><td>${n}</td>${money(t[k])}</tr>`).join('');
-const chip=s=>`<span class="pill" style="background:${col(s)}">${s.th}</span>`;
-
-function showCalc(){
-  const a=A.get(), b=B.get(), res=$('#res');
-  if(!a||!b){res.innerHTML='';return;}
-  if(a.id===b.id){res.innerHTML='<p class="note">เลือกสถานีต้นทางและปลายทางคนละสถานี</p>';return;}
-  const r=fare(a.id,b.id);
-  const head=`<div class="route">${chip(a)} <b>→</b> ${chip(b)}</div>`;
-  if(r.kind==='missing'){res.innerHTML=head+'<p class="warn">ยังไม่มีข้อมูลราคาของคู่นี้ (ยังเก็บข้อมูลไม่ครบ)</p>';return;}
-  const t=r.total;
-  let legs='';
-  if(r.kind==='cross'){
-    legs=`<div class="legs"><b>ข้ามระบบ BTS↔MRT:</b> เปลี่ยนที่ ${r.via}<br>`+r.legs.map(l=>`${l.op}: ${ST[l.from].th} → ${ST[l.to].th} = ${l.f.adult} บาท (บุคคลทั่วไป)`).join('<br>')+`<br><span class="warn">ราคารวมสองฝั่ง ไม่ใช่ราคาประกาศ</span></div>`;
-  }
-  res.innerHTML=head+`<div class="big">${t.adult} <span style="font-size:16px;font-weight:400">บาท (บุคคลทั่วไป)</span></div>`+
-    `<div class="sub">${t.mins!=null?'เวลาโดยประมาณ '+t.mins+' นาที':''}${t.stops!=null?' · '+t.stops+' สถานี':''}${t.transfers?' · เปลี่ยนสาย '+t.transfers+' ครั้ง':''}</div>`+legs+
-    `<table><thead><tr><th>ประเภท</th><th>บาท</th></tr></thead><tbody>${rowsFor(t)}</tbody></table>`+
-    (r.kind==='direct'&&a.op==='BTS'?'<p class="note">BTS ไม่มีราคาเด็กบนหน้าเว็บ · "เติมเงิน" ในที่นี้คือราคาบัตรเติมเงินของ BTS</p>':'');
-}
-const A=picker($('#selA'),showCalc), B=picker($('#selB'),showCalc);
-$('#swap').onclick=()=>{const a=A.get(),b=B.get();A.set(b);B.set(a);showCalc();};
-
-// ---- table tab ----
-const lf=$('#lf'); Object.entries(LN).forEach(([k,v])=>lf.insertAdjacentHTML('beforeend',`<option value="${k}">${v[0]}</option>`));
-function showTable(){
-  const o=T.get(), q=$('#tf').value.toLowerCase().replace(/\s+/g,''), L=lf.value, out=$('#tres');
-  if(!o){out.innerHTML='';return;}
-  const rows=[];
-  D.stations.forEach(s=>{
-    if(s.id===o.id)return;
-    if(L&&!s.lines.includes(L))return;
-    if(q&&!(s.th.toLowerCase().includes(q)||s.en.toLowerCase().includes(q)||s.id.toLowerCase().includes(q)))return;
-    const r=fare(o.id,s.id); rows.push([s,r]);
-  });
-  rows.sort((x,y)=>(x[1].total?x[1].total.adult:1e9)-(y[1].total?y[1].total.adult:1e9));
-  out.innerHTML=`<div class="tblwrap"><table><thead><tr><th>ปลายทาง</th><th>ทั่วไป</th><th>นักเรียน</th><th>ผู้สูงอายุ</th><th>เด็ก</th><th>เที่ยวเดียว/เหรียญ</th><th>นาที</th></tr></thead><tbody>`+
-   rows.map(([s,r])=>{const t=r.total; if(!t)return `<tr><td>${chip(s)} <small>${s.id}</small></td><td colspan="6" class="na" style="text-align:left">ยังไม่มีข้อมูล</td></tr>`;
-     return `<tr><td>${chip(s)} <small>${s.id}</small>${r.kind==='cross'?' <small class="warn">รวม 2 ระบบ</small>':''}</td>${money(t.adult)}${money(t.student)}${money(t.senior)}${money(t.child)}${money(t.single)}${money(t.mins)}</tr>`}).join('')+
-   `</tbody></table></div><p class="note">${rows.length} ปลายทาง · เรียงจากถูกไปแพง</p>`;
-}
-const T=picker($('#selT'),showTable); $('#tf').oninput=showTable; lf.onchange=showTable;
-
-// ---- tabs ----
-document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('.tabs button').forEach(x=>x.setAttribute('aria-selected',x===b));
-  $('#calc').hidden=b.dataset.t!=='calc'; $('#table').hidden=b.dataset.t!=='table';
-});
-$('#meta').textContent=`${D.stations.length} สถานี · ${Object.keys(LN).length} สาย · BTS ${Object.keys(D.bts).length} คู่ + MRT ${Object.keys(D.mrt).length} คู่`;
-</script>
+<script src="js/data.js"></script>
+<script src="js/coords.js"></script>
+<script src="js/route.js"></script>
+<script src="js/core.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/table.js"></script>
 </body>
 </html>

@@ -1,0 +1,181 @@
+// End-to-end checks of the web app in Chromium (phone + desktop). Exit code 1 if anything fails.
+// usage: node tests/e2e.mjs
+import { chromium, devices } from 'playwright';
+import { startServer } from '../tools/serve.mjs';
+
+const srv = await startServer();
+const b = await chromium.launch();
+let fails = 0;
+const ok = (cond, what, extra = '') => { if (!cond) fails++; console.log(cond ? 'PASS' : 'FAIL', what, extra); };
+const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: devices['iPhone 13'].userAgent };
+
+async function open(opts) {
+  const ctx = await b.newContext(opts), p = await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
+  await p.goto(srv.url); await p.waitForTimeout(700);
+  return { ctx, p, errs };
+}
+const state = p => p.evaluate(() => { const s = window.__app.state(); return { A: s.A && s.A.id, B: s.B && s.B.id, s: s.s, tx: s.tx, ty: s.ty }; });
+const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
+const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.clear(); window.__app.pick(a); window.__app.pick(z); }, [a, z]); await p.waitForTimeout(350); };
+
+/* ---------- phone, light ---------- */
+{
+  const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
+  ok((await text(p, '.guide li.now')).includes('แตะสถานีที่จะขึ้นรถ'), 'start: step 1 asks to tap the boarding station');
+  ok((await p.$eval('html', e => e.dataset.theme)) === 'light' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/light.webp', 'light theme follows the phone');
+
+  // tap a station on the map
+  await p.evaluate(() => { const c = window.COORDS.N4; window.__app.zoomTo(c[0] * 1932, c[1] * 1932, 0.8); }); await p.waitForTimeout(200);
+  const pos = await p.evaluate(() => { const a = window.__app.state(), c = window.COORDS.N4; return { x: a.tx + c[0] * 1932 * a.s, y: a.ty + c[1] * 1932 * a.s }; });
+  await p.touchscreen.tap(pos.x, pos.y); await p.waitForTimeout(600);
+  ok((await state(p)).A === 'N4', 'tapping N4 on the map sets the origin', JSON.stringify(await state(p)));
+  ok((await text(p, '.guide li.now')).includes('แตะสถานีที่จะลง'), 'then step 2 asks for the destination');
+
+  // destination by search
+  await p.click('#srch'); await p.fill('#sq', 'BL26'); await p.click('#sl .it'); await p.waitForTimeout(500);
+  ok((await state(p)).B === 'BL26', 'search sets the destination');
+  ok(await p.isVisible('.ticket'), 'ticket shows once both stations are set');
+
+  // fares by passenger and card
+  await trip(p, 'N8', 'BL26');
+  await p.evaluate(() => window.__app.setPref('adult', { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false })); await p.waitForTimeout(250);
+  ok((await text(p, '.tk-price')) === '44', 'N8 -> BL26 adult fare is 44', await text(p, '.tk-price'));
+  await p.evaluate(() => window.__app.setPref('senior')); await p.waitForTimeout(250);
+  ok((await text(p, '.tk-price')) === '22', 'senior fare is 22', await text(p, '.tk-price'));
+  await p.evaluate(() => window.__app.setPref('adult', { mrt_card: false, mrt_token: false })); await p.waitForTimeout(250);
+  ok((await text(p, '.tk-price')) === '—' && (await text(p, '.warnbox')).includes('MRT'), 'no MRT card: no price, and it says why', await text(p, '.warnbox'));
+  await p.evaluate(() => window.__app.setPref('adult', { mrt_card: true })); await p.waitForTimeout(250);
+
+  // route steps, per-system prices, transfers
+  await p.click('#more'); await p.waitForTimeout(250);
+  const strip = await text(p, '.strip');
+  ok(strip.includes('สวนจตุจักร') && strip.includes('MRT 44'), 'route steps walk to Chatuchak Park and price the MRT part', strip.slice(0, 120));
+  await trip(p, 'E15', 'BL10'); await p.click('#more'); await p.waitForTimeout(250);
+  ok((await text(p, '.meta')).includes('เปลี่ยนสาย 1 ครั้ง'), 'BTS -> MRT trip counts one change of trains', await text(p, '.meta'));
+  const parts = await p.$$eval('.box .fr .num', xs => xs.map(x => parseInt(x.innerText)));
+  ok(parts.length === 3 && parts[0] + parts[1] === parts[2] && String(parts[2]) === await text(p, '.tk-price'), 'per-system fares add up to the ticket', JSON.stringify(parts));
+  ok((await text(p, '#sbody')).includes('ไม่ใช่ราคาประกาศ'), 'combined BTS + MRT fare is labelled as not official');
+
+  // swap, clear, recent trips
+  await p.click('#swap'); await p.waitForTimeout(300);
+  ok(JSON.stringify(await state(p)).includes('"A":"BL10","B":"E15"'), 'swap button swaps origin and destination');
+  await p.click('[data-clr=A]'); await p.click('[data-clr=B]'); await p.waitForTimeout(300);
+  ok((await state(p)).A === null && await p.isVisible('.guide'), 'clearing both brings back the steps');
+  ok(await p.isVisible('.recent .rt'), 'recent trips are offered');
+  await p.click('.recent .rt'); await p.waitForTimeout(400);
+  ok((await state(p)).A === 'BL10' && (await state(p)).B === 'E15', 'tapping a recent trip loads it');
+
+  // survives a reload
+  await p.reload(); await p.waitForTimeout(700);
+  ok((await state(p)).A === 'BL10' && await p.isVisible('.ticket'), 'reload keeps the trip');
+
+  // sharp tiles when zoomed in
+  await p.evaluate(() => { const c = window.COORDS.CEN; window.__app.zoomTo(c[0] * 1932, c[1] * 1932, 2.2); }); await p.waitForTimeout(1500);
+  const tiles = await p.$$eval('#tiles img', xs => xs.map(x => [x.getAttribute('src'), x.complete && x.naturalWidth]));
+  ok(tiles.length > 0 && tiles.every(t => t[1] === 514) && tiles.some(t => t[0].includes('/light/2/')), 'zooming in loads sharp level-2 tiles', `${tiles.length} tiles`);
+
+  // dark mode
+  await p.click('[data-clr=A]'); await p.click('#themebtn'); await p.waitForTimeout(1200);
+  ok((await p.$eval('html', e => e.dataset.theme)) === 'dark' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/dark.webp', 'theme button switches to the dark map');
+  ok((await p.$$eval('#tiles img', xs => xs.every(x => x.getAttribute('src').includes('/dark/')))), 'tiles switch to dark too');
+  ok((await p.evaluate(() => localStorage.getItem('theme'))) === 'dark', 'the choice is remembered');
+
+  // search closes with Escape
+  await p.click('[data-slot=A]'); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  ok(!(await p.isVisible('#search')), 'Escape closes the search');
+  ok(errs.length === 0, 'no console errors on the phone', errs.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- phone, dark scheme ---------- */
+{
+  const { ctx, p, errs } = await open({ ...phone, colorScheme: 'dark' });
+  ok((await p.$eval('html', e => e.dataset.theme)) === 'dark', 'dark phone opens in dark mode');
+  ok(errs.length === 0, 'no console errors in dark mode', errs.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- links, the fare table, walkways ---------- */
+{
+  const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
+  await p.goto(srv.url + '?from=N8&to=BL26'); await p.waitForTimeout(700);
+  ok(JSON.stringify(await state(p)).includes('"A":"N8","B":"BL26"') && await p.isVisible('.ticket'), 'a link with ?from=N8&to=BL26 opens that trip');
+  ok((await p.textContent('#live')).includes('44 บาท'), 'the fare is announced to screen readers', await p.textContent('#live'));
+  await trip(p, 'E4', 'E6');
+  ok(new URL(p.url()).search === '?from=E4&to=E6', 'the address follows the trip, so it can be shared', new URL(p.url()).search);
+  await trip(p, 'N8', 'BL13');
+  ok((await text(p, '#sbody')).includes('ทางเดินเชื่อม') && !(await p.isVisible('.who')), 'two stations joined by a walkway say so, without a card row');
+
+  await p.goto(srv.url + 'table.html?from=N8'); await p.waitForTimeout(500);
+  const rows = await p.$$eval('#tres tbody tr', xs => xs.length);
+  ok(rows === 171, 'fare table from Mo Chit lists every other station', `${rows} rows`);
+  const e4 = await p.$eval('#tres a[href*="to=E4"]', a => a.closest('tr').innerText.replace(/\s+/g, ' ')).catch(() => '');
+  await p.goto(srv.url + '?from=N8&to=E4'); await p.waitForTimeout(500);
+  ok(e4.includes(await text(p, '.tk-price')), 'table price matches the map for Mo Chit to Asok', `${e4} / ${await text(p, '.tk-price')}`);
+  await p.goto(srv.url + 'table.html?from=N8'); await p.waitForTimeout(400);
+  await p.click('#wseg [data-w=senior]'); await p.waitForTimeout(150);
+  const senior = await p.$eval('#tres a[href*="to=E4"]', a => a.closest('tr').querySelector('td').innerText).catch(() => '');
+  ok(+senior > 0 && +senior < parseInt(e4.match(/\b(\d+)\b/g).slice(-2)[0]), 'switching to senior prices changes the column', `senior ${senior}`);
+  await p.fill('#tf', 'อโศก'); await p.waitForTimeout(150);
+  ok((await p.$$eval('#tres tbody tr', xs => xs.length)) === 1, 'the filter narrows the table');
+  await p.click('#tres a'); await p.waitForURL(/index\.html\?from=N8&to=E4/); await p.waitForTimeout(500);
+  ok((await state(p)).B === 'E4', 'tapping a destination opens it on the map');
+  await p.goto(srv.url + 'table.html'); await p.waitForTimeout(300);
+  await p.click('#oq'); await p.keyboard.type('สยาม'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  ok((await p.inputValue('#oq')).includes('CEN') && (await p.$$eval('#tres tbody tr', xs => xs.length)) > 100, 'origin picker works with the keyboard', await p.inputValue('#oq'));
+  ok(errs.length === 0, 'no console errors on links and the table', errs.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- the map picture fails to load, then loads on retry ---------- */
+{
+  const ctx = await b.newContext({ ...phone, colorScheme: 'light' }), p = await ctx.newPage();
+  await ctx.route('**/map/light.webp', r => r.abort());
+  await p.goto(srv.url); await p.waitForTimeout(800);
+  ok(await p.isVisible('#mapretry') && (await text(p, '#mapmsg')).includes('โหลดแผนที่ไม่ได้'), 'a failed map says so and offers a retry', await text(p, '#mapmsg'));
+  await ctx.unroute('**/map/light.webp'); await p.click('#mapretry'); await p.waitForTimeout(900);
+  ok(!(await p.isVisible('#mapmsg')) && await p.$eval('#base', i => i.naturalWidth > 0), 'retry loads the map');
+  await ctx.close();
+}
+
+/* ---------- keyboard: shortcut, dialogs keep and return focus ---------- */
+{
+  const { ctx, p, errs } = await open({ viewport: { width: 1280, height: 800 } });
+  await p.keyboard.press('/'); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => document.activeElement.id === 'sq'), '"/" opens station search');
+  await p.keyboard.type('อโศก'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
+  ok((await state(p)).A === 'E4', 'arrow keys and Enter pick a search result');
+  await p.focus('#prefbtn'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => document.activeElement.id === 'mbox'), 'opening a dialog moves focus into it');
+  await p.focus('input[value=senior]'); await p.keyboard.press('Space'); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => document.activeElement.value === 'senior' && document.querySelector('input[value=senior]').checked), 'changing an option keeps focus on it');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  ok(await p.evaluate(() => document.activeElement.id === 'prefbtn'), 'closing the dialog returns focus to its button');
+  await p.evaluate(() => window.__app.setPref('adult'));
+  ok(errs.length === 0, 'no console errors with the keyboard', errs.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- desktop: mouse panning never drags the map image ---------- */
+{
+  const { ctx, p, errs } = await open({ viewport: { width: 1280, height: 800 } });
+  await p.evaluate(() => { window.__drag = 0; addEventListener('dragstart', () => window.__drag++, true); });
+  const pan = async (label, x, y) => {
+    const a = await state(p);
+    await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x + 160, y + 90, { steps: 12 }); await p.mouse.up(); await p.waitForTimeout(150);
+    const z = await state(p), d = await p.evaluate(() => window.__drag);
+    ok(d === 0 && Math.abs(z.tx - a.tx - 160) < 4 && Math.abs(z.ty - a.ty - 90) < 4, label, `moved ${Math.round(z.tx - a.tx)},${Math.round(z.ty - a.ty)} dragstart ${d}`);
+  };
+  await pan('mouse drag pans the map', 700, 300);
+  await p.mouse.dblclick(800, 420); await p.waitForTimeout(400);
+  await pan('drag after a double-click zoom still pans', 760, 380);
+  await p.keyboard.press('Control+A');
+  await pan('drag after select-all still pans', 700, 330);
+  ok(errs.length === 0, 'no console errors on desktop', errs.join(' | '));
+  await ctx.close();
+}
+
+await b.close(); await srv.close();
+console.log(fails ? `\n${fails} FAILED` : '\nall passed');
+process.exit(fails ? 1 : 0);

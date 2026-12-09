@@ -1,0 +1,22 @@
+{
+  "name": "next-station",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Next Station: แผนที่ค่ารถไฟฟ้า BTS + MRT แตะสถานีแล้วรู้ราคาตามบัตรที่ถือ",
+  "scripts": {
+    "dev": "node tools/serve.mjs",
+    "build": "python -X utf8 tools/build_data.py && python -X utf8 tools/make_csv.py",
+    "map": "python -X utf8 tools/map_tiles.py && python -X utf8 tools/build_data.py",
+    "coords": "python -X utf8 tools/coords.py && python -X utf8 tools/build_data.py",
+    "scrape:stations": "node scraper/stations.mjs",
+    "scrape:bts": "node scraper/bts_fares.mjs",
+    "scrape:mrt": "python -X utf8 scraper/bem_fares.py",
+    "test": "node tests/e2e.mjs && node tests/pwa.mjs",
+    "test:rust": "cd tauri && npm test",
+    "test:desktop": "node tests/tauri.mjs",
+    "shots": "node tests/shots.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.65.2"
+  }
+}

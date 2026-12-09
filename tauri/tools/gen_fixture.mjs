@@ -1,9 +1,9 @@
-// Runs the JS reference (app/core.js) on every ordered station pair and writes a compact
+// Runs the JS reference (app/js/core.js) on every ordered station pair and writes a compact
 // expected-results file that the Rust tests (fare-core/tests/parity.rs) must reproduce exactly.
 import fs from 'fs'; import path from 'path'; import {createRequire} from 'module'; import {fileURLToPath} from 'url';
 const require=createRequire(import.meta.url), here=path.dirname(fileURLToPath(import.meta.url));
 const D=JSON.parse(fs.readFileSync(path.join(here,'..','fare-core','data','app_data.json'),'utf8'));
-const {createRouter}=require('../../app/route.js'); const {createCore}=require('../../app/core.js');
+const {createRouter}=require('../../app/js/route.js'); const {createCore}=require('../../app/js/core.js');
 const core=createCore(D,D.coords,createRouter);
 export const PREFS=[
   {who:'adult',  cards:{bts_stored:true, bts_single:false,mrt_card:true, mrt_token:false}},

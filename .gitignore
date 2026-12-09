@@ -1,8 +1,13 @@
+# dependencies and build output
 node_modules/
 target/
 tauri/www/
-tauri/fare-core/tests/fixture.json
 tauri/dist/
+tauri/fare-core/tests/fixture.json
+__pycache__/
+# scratch output of the tools (overlays, debug renders)
+**/out/
+# logs, local packages, editor/agent state
 *.log
 *.apk
 .claude/

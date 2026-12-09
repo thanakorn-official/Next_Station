@@ -1,3 +1,5 @@
+// BTS station lists for every line from https://www.bts.co.th/routemap.html -> data/bts_stations.json
+// usage: node scraper/stations.mjs
 import { chromium } from 'playwright';
 import fs from 'fs';
 const b = await chromium.launch(); const p = await b.newPage({viewport:{width:1300,height:900}});
@@ -11,6 +13,6 @@ for (const l of lines){
   out.push({...l, stations:sts});
   await p.click(`ul[data-type="origin"] li.line[data-line-id="${l.id}"]`); await p.waitForTimeout(300);
 }
-fs.writeFileSync('../data/bts_stations.json', JSON.stringify(out,null,1));
+fs.writeFileSync(new URL('../data/bts_stations.json', import.meta.url), JSON.stringify(out,null,1));
 for (const l of out) console.log(l.id,l.name,l.stations.length,l.stations.map(s=>s.key).join(' '));
 await b.close();

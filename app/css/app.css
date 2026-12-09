@@ -1,0 +1,220 @@
+/* The map app (index.html). Tokens and shared parts are in base.css. */
+html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+:root{--sheet-h:0px;--sheet-shadow:0 -2px 24px #15213b29}
+:root[data-theme=dark]{--sheet-shadow:0 -2px 24px #0009}
+
+/* ---------- map ---------- */
+#vp{position:fixed;inset:0;overflow:hidden;touch-action:none;background:var(--page);cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#vp:active{cursor:grabbing}
+#world{position:absolute;left:0;top:0;width:1932px;height:1932px;transform-origin:0 0}
+#world.moving{will-change:transform}   /* only while a finger or wheel moves it, so the map is re-drawn sharp afterwards */
+#base{width:1932px;height:1932px;display:block;user-select:none;-webkit-user-drag:none;pointer-events:none}
+#tiles{position:absolute;left:0;top:0;width:1932px;height:1932px;pointer-events:none}
+#tiles img{position:absolute;display:block;user-select:none;-webkit-user-drag:none}
+#rsvg{position:absolute;left:0;top:0;pointer-events:none}
+#rsvg .dim{fill:var(--page);opacity:.62}
+#rsvg .cas{fill:none;stroke:var(--page);stroke-width:12px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#rsvg .seg{fill:none;stroke-width:6px;stroke-linecap:round;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#rsvg .walk{stroke:var(--ink);stroke-width:5px;stroke-dasharray:1 9}
+#rsvg .st,#rsvg .xf{fill:var(--surface);stroke:var(--ink);vector-effect:non-scaling-stroke;transform:scale(var(--inv,1));transform-box:fill-box;transform-origin:center}
+#rsvg .st{stroke-width:2px}
+#rsvg .xf{stroke-width:3px}
+
+/* the map is still loading, or could not load */
+#mapmsg{position:fixed;z-index:12;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:12px;max-width:calc(100vw - 40px);padding:12px 16px;border-radius:14px;background:var(--surface);box-shadow:var(--shadow);font-size:15.5px}
+#mapmsg.err{flex-direction:column;gap:10px;text-align:center}
+.spin{flex:none;width:20px;height:20px;border-radius:50%;border:3px solid var(--rule);border-top-color:var(--ink);animation:spin .8s linear infinite}
+#mapmsg.err .spin{display:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* pins: A = hollow (where you board), B = filled (where you get off); they drop in when placed */
+.pin{position:absolute;width:0;height:0;transform:scale(var(--inv,1));transform-origin:0 0;pointer-events:none}
+.pin .tear{position:absolute;left:-17px;top:-41px;width:34px;height:34px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid var(--ink);background:var(--surface);box-shadow:0 3px 8px #0005}
+.pin i{position:absolute;left:-17px;top:-41px;width:34px;height:34px;display:grid;place-items:center;font:600 16px/1 var(--display);font-style:normal;color:var(--ink)}
+.pin.b .tear{background:var(--ink);border-color:var(--surface)}
+.pin.b i{color:var(--surface)}
+.pin .lbl{position:absolute;bottom:48px;left:0;transform:translateX(-50%);white-space:nowrap;background:var(--surface);color:var(--ink);border-radius:8px;padding:1px 9px;font:600 14px/1.5 var(--display);box-shadow:var(--shadow)}
+.pin.new>*{animation:drop .32s var(--ease) both}
+.pin.new .lbl{animation-delay:.08s}
+@keyframes drop{from{translate:0 -18px;opacity:0}}
+.pop{position:absolute;z-index:5;transform-origin:0 0;transform:scale(var(--inv,1));background:var(--surface);border-radius:14px;box-shadow:var(--shadow);padding:6px;min-width:220px;animation:fade .15s ease both}
+.pop p{margin:2px 8px 4px;font-size:13.5px;color:var(--ink-2)}
+.pop button{display:flex;gap:10px;align-items:center;width:100%;min-height:46px;padding:0 10px;border:0;background:none;text-align:left;border-radius:10px;font-size:16px}
+.pop button:active{background:var(--press)}
+
+/* ---------- top card: where from, where to ---------- */
+#top{position:fixed;z-index:20;left:10px;right:10px;top:calc(10px + var(--safe-t));max-width:560px;margin:0 auto;display:flex;flex-direction:column;gap:8px}
+.card{background:var(--surface);border-radius:16px;box-shadow:var(--shadow);display:flex;overflow:hidden}
+.rows{flex:1;min-width:0;position:relative}
+.rows::before{content:"";position:absolute;left:20px;top:38px;bottom:38px;border-left:2px dotted var(--ink-2)}
+.row{display:flex;align-items:center;gap:10px;min-height:58px;padding:0 4px 0 14px;cursor:pointer}
+.row+.row{border-top:1px solid var(--rule)}
+.row.next{background:var(--sunken)}
+/* label above the name, so long station names keep the whole width */
+.row .tx{flex:1;min-width:0;align-self:stretch;display:flex;flex-direction:column;justify-content:center;border:0;background:none;padding:6px 0;text-align:left}
+.row .rl{display:flex;align-items:center;gap:8px;font-size:13px;line-height:1.35;color:var(--ink-2)}
+.row .rl .code{padding:0 4px;border-width:1.5px;border-radius:6px;font-size:11.5px;line-height:1.35}
+.row .nm{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font:600 17px/1.35 var(--display)}
+.row .nm.ph{font:400 16px/1.35 var(--text);color:var(--ink-2)}
+.row.next .nm.ph{color:var(--ink);font-weight:600}
+#swap{flex:none;width:50px;border:0;border-left:1px solid var(--rule);background:none;display:grid;place-items:center}
+#swap:active{background:var(--press)}
+.chips{display:flex;gap:8px;align-items:center;min-width:0}
+.chip{display:inline-flex;align-items:center;gap:7px;min-height:40px;min-width:0;padding:0 14px;border:0;border-radius:999px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-size:14.5px;white-space:nowrap}
+.chip .i{width:18px;height:18px}
+.chip span{overflow:hidden;text-overflow:ellipsis}
+#themebtn{margin-left:auto;width:40px;padding:0;justify-content:center;flex:none}
+#top.compact .chips{display:none}
+
+/* ---------- map controls ---------- */
+#ctl{position:fixed;z-index:15;right:12px;bottom:calc(max(var(--sheet-h),var(--safe-b)) + 14px);display:flex;flex-direction:column;background:var(--surface);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+#ctl button{width:46px;height:46px;border:0;background:none;display:grid;place-items:center;color:var(--ink)}
+#ctl button+button{border-top:1px solid var(--rule)}
+#ctl button:active{background:var(--press)}
+#ctl.hide{display:none}
+
+/* ---------- bottom sheet ---------- */
+#sheet{position:fixed;z-index:25;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--surface);border-radius:22px 22px 0 0;box-shadow:var(--sheet-shadow);max-height:84vh;display:flex;flex-direction:column}
+#grab{flex:none;display:block;width:100%;border:0;background:none;padding:10px 0 6px;touch-action:none}
+#grab:disabled{cursor:default}
+#grab i{display:block;width:44px;height:5px;border-radius:3px;background:var(--rule);margin:0 auto}
+#sbody{padding:2px 18px calc(16px + var(--safe-b));overflow:auto;overscroll-behavior:contain}
+
+/* guide: the three steps, the current one highlighted */
+.guide{list-style:none;margin:2px 0 12px;padding:0;display:grid;gap:4px}
+.guide li{display:flex;gap:12px;align-items:flex-start;padding:9px 10px;border-radius:12px;color:var(--ink-2)}
+.guide li.now{background:var(--sunken);color:var(--ink)}
+.guide li.done{color:var(--ink)}
+.gn{flex:none;width:28px;height:28px;margin-top:1px;border-radius:50%;display:grid;place-items:center;border:2px solid currentColor;font:600 14px/1 var(--display)}
+.gn .i{width:16px;height:16px;stroke-width:3}
+.guide li.now .gn{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
+.guide li.done .gn{border-color:var(--ink)}
+.gt{font-size:16px}
+.guide li.now .gt{font:600 18px/1.45 var(--display)}
+.gs{font-size:14.5px;color:var(--ink-2);margin-top:1px}
+#srch{position:relative}
+#srch kbd{position:absolute;right:12px;top:50%;translate:0 -50%}
+.rh{margin:16px 0 8px;font:600 15px/1.4 var(--display)}
+.recent{display:grid;gap:8px}
+.rt{display:flex;align-items:center;gap:8px;width:100%;min-height:48px;padding:0 14px;border:1.5px solid var(--rule);border-radius:12px;background:var(--surface);text-align:left;font-size:15.5px}
+.rt:active{background:var(--press)}
+.rt .i{width:16px;height:16px;color:var(--ink-2)}
+/* install as an app: offered once, under the steps */
+.inst{display:flex;align-items:center;gap:12px;margin:14px 0 0;padding:10px 4px 10px 12px;border-radius:12px;background:var(--sunken)}
+.inst>.i{color:var(--ink-2)}
+.inst-t{flex:1;min-width:0;font-size:15px;line-height:1.4}
+.inst-t small{display:block;font-size:13.5px;color:var(--ink-2)}
+
+/* the ticket: stations on the stub, fare on the tear-off */
+.ticket{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 112px;background:var(--sunken);border-radius:14px;margin:2px 0 12px}
+.ticket.new{animation:rise .34s var(--ease) both}
+.ticket::before,.ticket::after{content:"";position:absolute;right:103px;width:18px;height:18px;border-radius:50%;background:var(--surface)}
+.ticket::before{top:-9px}
+.ticket::after{bottom:-9px}
+.tk-route{position:relative;padding:14px 10px 14px 42px;display:grid;gap:12px;align-content:center;min-width:0}
+.tk-stop{position:relative;min-width:0}
+.tk-stop .mk{position:absolute;z-index:1;left:-28px;top:6px}
+.tk-stop.a::after{content:"";position:absolute;left:-23px;top:13px;height:calc(100% + 12px);width:4px;border-radius:2px;background:var(--stub)}   /* the line you ride, A to B */
+.tk-name{display:block;font:600 19px/1.35 var(--display);overflow-wrap:anywhere}
+.tk-name .code{margin-left:2px}
+.tk-fare{border-left:2px dashed var(--rule);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:8px 6px;text-align:center}
+.tk-price{font:600 46px/1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.tk-unit{font-size:14.5px;color:var(--ink-2);margin-top:5px}
+.meta{display:flex;flex-wrap:wrap;gap:4px 18px;margin:0 0 10px;color:var(--ink-2);font-size:15px}
+.meta span{display:inline-flex;align-items:center;gap:6px}
+.meta .i{width:18px;height:18px}
+.info{margin:0 0 12px;padding:10px 12px;border-radius:12px;border:1.5px solid var(--rule);font-size:15px}
+.who{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 12px;padding:4px 4px 4px 12px;border:1.5px solid var(--rule);border-radius:12px;font-size:15px}
+.who span{min-width:0}
+#sbody h4{margin:18px 0 8px;font:600 17px/1.4 var(--display)}
+
+/* route steps, drawn like the strip map above the train doors */
+.strip{list-style:none;margin:0 0 6px;padding:0}
+.sn{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:0 10px}
+.rail{position:relative;min-height:44px}
+.rail::before,.rail::after{content:"";position:absolute;left:12px;width:6px}
+.rail::before{top:0;height:15px;background:var(--up)}
+.rail::after{top:15px;bottom:0;background:var(--dn)}
+.wk .rail::before,.wk .rail::after{left:13px;width:4px}
+.node{position:absolute;z-index:1;left:5px;top:5px;width:20px;height:20px;border-radius:50%;background:var(--surface);border:4px solid var(--nc)}
+.node.xf{left:3px;top:3px;width:24px;height:24px;border-width:5px}
+.node.end{background:var(--nc)}
+.sn-b{min-width:0;padding:3px 0 14px}
+.wk .sn-b{padding:10px 0 14px}
+.sn-t{font-size:16.5px}
+.sn-s{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;margin-top:3px;font-size:14.5px;color:var(--ink-2)}
+.sn-p{padding-top:4px;font-size:14px;color:var(--ink-2);white-space:nowrap}
+.sn-p b{color:var(--ink);font:600 18px/1 var(--display)}
+.box{margin:0 0 12px;border:1.5px solid var(--rule);border-radius:12px;overflow:hidden}
+.fr{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;font-size:15px}
+.fr+.fr{border-top:1px solid var(--rule)}
+.fr small{display:block;font-size:13.5px;color:var(--ink-2)}
+.fr .num{white-space:nowrap;font:600 17px var(--display)}
+.fr.tot{background:var(--sunken)}
+.types{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 12px}
+.ty{display:flex;justify-content:space-between;align-items:baseline;gap:8px;padding:9px 12px;border-radius:10px;background:var(--sunken);font-size:14.5px}
+.ty b{font:600 19px var(--display)}
+.ty.on{box-shadow:inset 0 0 0 2px var(--ink)}
+.ty:last-child:nth-child(odd){grid-column:1/-1}
+
+/* ---------- search ---------- */
+#search{position:fixed;inset:0;z-index:40;background:var(--surface);display:none;flex-direction:column}
+#search.open{display:flex;animation:fade .16s ease both}
+#sh{display:flex;gap:6px;align-items:center;padding:calc(8px + var(--safe-t)) 12px 10px 6px;border-bottom:1px solid var(--rule)}
+#sx{width:44px;height:44px;border:0;background:none;border-radius:50%;display:grid;place-items:center;flex:none}
+#sx:active{background:var(--press)}
+#sq{flex:1;min-width:0;height:48px;padding:0 14px;border:1.5px solid var(--rule);border-radius:12px;background:var(--sunken);color:var(--ink);font-size:17px;-webkit-appearance:none;appearance:none}
+#sq:focus{outline:none;border-color:var(--ink)}
+#slabel{padding:12px 16px 4px;font:600 15px/1.4 var(--display)}
+#sl{flex:1;overflow:auto;padding-bottom:var(--safe-b)}
+#sl .recent{padding:4px 16px 12px}
+.grp{position:sticky;top:0;z-index:1;display:flex;align-items:center;gap:8px;padding:8px 16px;background:var(--surface);border-bottom:1px solid var(--rule);font:600 15px/1.4 var(--display)}
+.grp i{width:6px;height:18px;border-radius:3px}
+.it{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 16px;border-bottom:1px solid var(--rule);cursor:pointer}
+.it:active{background:var(--press)}
+.it:focus-visible{outline-offset:-3px}
+.it .code{min-width:48px;text-align:center}
+.it .nm{min-width:0}
+.it .th{font-size:17px}
+.it .en{font-size:13.5px;color:var(--ink-2)}
+.empty{padding:28px 16px;color:var(--ink-2);text-align:center}
+
+/* ---------- dialogs ---------- */
+.modal{position:fixed;inset:0;z-index:50;background:#0a1020a6;display:none;align-items:flex-end;justify-content:center}
+.modal.open{display:flex;animation:fade .18s ease both}
+.mbox{width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:16px 18px calc(18px + var(--safe-b));background:var(--surface);color:var(--ink);border-radius:22px 22px 0 0}
+.modal.open .mbox{animation:rise .28s var(--ease) both}
+.mbox:focus{outline:none}
+.mh{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mbox h2{margin:0;font:600 22px/1.3 var(--display)}
+.msub{margin:4px 0 0;font-size:15px;color:var(--ink-2)}
+.mbox h3{margin:20px 0 8px;font:600 16px/1.4 var(--display)}
+.mbox h3 small{display:block;font:400 13.5px/1.5 var(--text);color:var(--ink-2)}
+.opt{display:flex;gap:12px;align-items:center;margin-bottom:8px;padding:12px 14px;border:1.5px solid var(--rule);border-radius:12px;cursor:pointer;font-size:16px}
+.opt input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--primary)}
+.opt small{display:block;font-size:13.5px;color:var(--ink-2)}
+.opt.on{border-color:var(--ink)}
+.mbox .btn.primary{margin-top:18px}
+.ios-steps{margin:12px 0;padding-left:22px;font-size:16px;line-height:1.9}
+
+/* ---------- short phones: keep the map visible while choosing ---------- */
+@media (max-height:700px) and (max-width:899px){
+  .guide li:not(.now):not(.done){display:none}   /* steps still to come appear when you get there */
+  .guide li{padding:6px 10px}
+  .recent .rt:nth-child(n+3){display:none}
+  .inst{margin-top:10px;padding-block:6px}
+  .inst-t small{display:none}
+}
+@media (max-width:360px){.inst>.i{display:none}}
+
+/* ---------- wide screens: panel on the left, map on the right ---------- */
+@media (min-width:900px){
+  #top{left:16px;right:auto;top:16px;width:400px;margin:0}
+  #top.compact .chips{display:flex}
+  #sheet{left:16px;right:auto;bottom:16px;width:400px;margin:0;border-radius:20px;box-shadow:var(--shadow);max-height:calc(100vh - var(--top-h,140px) - 48px)}
+  #grab{display:none}
+  #sbody{padding:16px 18px 18px}
+  #ctl{right:24px;bottom:24px}
+  .modal{align-items:center}
+  .mbox{border-radius:20px}
+}

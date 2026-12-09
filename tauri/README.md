@@ -1,7 +1,7 @@
 # Next Station: แอปค่ารถไฟฟ้า BTS + MRT (Rust + Tauri 2)
 
 หน้าจอใช้เว็บแอปเดิมใน `../app` ส่วนการคำนวณ (ราคา หาเส้นทาง ราคาตามบัตรที่ติ๊ก) ทำด้วย Rust ใน `fare-core`
-หน้าเว็บเรียก Rust ผ่าน `__TAURI__.core.invoke('plan', {a, b, pref})` ถ้าเปิดเป็นเว็บธรรมดา (ไม่ได้อยู่ในแอป) จะใช้ `app/core.js` แทน ผลลัพธ์เหมือนกัน
+หน้าเว็บเรียก Rust ผ่าน `__TAURI__.core.invoke('plan', {a, b, pref})` ถ้าเปิดเป็นเว็บธรรมดา (ไม่ได้อยู่ในแอป) จะใช้ `app/js/core.js` แทน ผลลัพธ์เหมือนกัน
 
 ```
 tauri/
@@ -9,14 +9,14 @@ tauri/
     data/app_data.json   ข้อมูลที่ฝังในแอป (สร้างโดย tools/prepare.mjs)
     tests/               parity.rs = เทียบกับ JS ทุกคู่สถานี, data_consistency.rs = เทียบจำนวนสถานีกับข้อมูล BTS/BEM
   src-tauri/          ตัวแอป Tauri (คำสั่ง `plan`) + gen/android
-  tools/prepare.mjs   คัดลอก ../app ไป www/ และสร้าง app_data.json
+  tools/prepare.mjs   คัดลอก ../app ทั้งโฟลเดอร์ไป www/ และสร้าง app_data.json
   tools/gen_fixture.mjs  สร้างผลลัพธ์อ้างอิงจาก JS ให้ parity test
 ```
 
 ## ทุกครั้งที่อัปเดตข้อมูลหรือแก้หน้าเว็บ
 ```
-python -X utf8 -I ../scraper/build_data.py   # ข้อมูลใหม่ -> app/data.js
-npm test                                     # prepare + fixture + cargo test
+python -X utf8 ../tools/build_data.py   # ข้อมูลใหม่ -> app/js/data.js (หรือ npm run build ที่โฟลเดอร์หลัก)
+npm test                                # prepare + fixture + cargo test
 ```
 
 ## Windows (เดสก์ท็อป)
@@ -24,6 +24,7 @@ npm test                                     # prepare + fixture + cargo test
 npm run dev       # เปิดแอปเพื่อทดลอง
 npm run build     # สร้างตัวติดตั้ง (.msi / .exe)
 ```
+ทดสอบแอปจริงแบบอัตโนมัติ: `node tools/prepare.mjs`, `cargo build` ใน `src-tauri/` แล้วรัน `npm run test:desktop` ที่โฟลเดอร์หลัก
 
 ## Android
 ต้องมี Android Studio (JDK ที่มากับ Android Studio), Android SDK, NDK และตั้งค่าตัวแปร:

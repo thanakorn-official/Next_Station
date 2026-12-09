@@ -1,11 +1,14 @@
-// usage: node bts_fares.mjs [limit] [delayMs]   -> appends to ../data/bts_fares.jsonl (resumable)
+// BTS fares from https://www.bts.co.th/routemap.html, driven in a real browser (Playwright).
+// usage: node scraper/bts_fares.mjs [limit] [delayMs]   (env ALL=1: every pair, WORKERS=n: parallel pages)
+//        -> appends to data/bts_fares.jsonl; resumable, pairs already saved are skipped
 import { chromium } from 'playwright';
 import fs from 'fs';
 const limit = +process.argv[2] || 10, delay = +process.argv[3] || 800;
-const lines = JSON.parse(fs.readFileSync('../data/bts_stations.json','utf8'));
+const DATA = new URL('../data/', import.meta.url);
+const lines = JSON.parse(fs.readFileSync(new URL('bts_stations.json', DATA),'utf8'));
 const lineOf = {}; const all=[];
 for (const l of lines) for (const s of l.stations) if(!lineOf[s.key]){lineOf[s.key]=l.id; all.push(s.key);}
-const F='../data/bts_fares.jsonl';
+const F=new URL('bts_fares.jsonl', DATA);
 const done = new Set(fs.existsSync(F)? fs.readFileSync(F,'utf8').split('\n').filter(Boolean).map(x=>{const j=JSON.parse(x);return j.from+'>'+j.to}):[]);
 const seenP=new Set(); const todo=[];
 if(process.env.ALL){ for(let i=0;i<all.length;i++)for(let j=i+1;j<all.length;j++){const k=all[i]+'>'+all[j]; if(!done.has(k)&&!done.has(all[j]+'>'+all[i])) todo.push([all[i],all[j]]);} }
@@ -47,3 +50,7 @@ let fails=0;
 await Promise.all(Array.from({length:W},worker));
 console.log('done',n,'in',((Date.now()-t0)/1000).toFixed(0),'s');
 await b.close();
+// remember the day the BTS prices were collected (tools/build_data.py puts it in the app)
+if(n){const S=new URL('scraped.json',DATA), d=new Date(), meta=fs.existsSync(S)?JSON.parse(fs.readFileSync(S,'utf8')):{};
+  meta.bts=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  fs.writeFileSync(S,JSON.stringify(meta)+'\n');}

@@ -1,0 +1,4 @@
+# for tools/map_tiles.py and tools/coords.py (the other scripts use the standard library only)
+pymupdf>=1.24
+pillow>=10
+numpy>=1.26
