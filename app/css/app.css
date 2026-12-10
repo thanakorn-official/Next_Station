@@ -212,6 +212,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .node.end{background:var(--nc);box-shadow:inset 0 0 0 3px color-mix(in srgb,#fff 35%,#0000)}
 .sn-b{min-width:0;padding:3px 0 16px}
 .wk .sn-b{padding:10px 0 14px}
+.wk .sn-w{font-size:14.5px;color:var(--ink-2);line-height:1.6}.wk .sn-w b{color:var(--ink)}
 .sn-t{font-size:16.5px}
 .sn-t b{font-family:var(--display)}
 .sn-s{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:8px;font-size:14.5px;color:var(--ink)}

@@ -11,7 +11,7 @@
     "scrape:stations": "node scraper/stations.mjs",
     "scrape:bts": "node scraper/bts_fares.mjs",
     "scrape:mrt": "python -X utf8 scraper/bem_fares.py",
-    "test": "node tests/e2e.mjs && node tests/pwa.mjs",
+    "test": "node tests/fares.mjs && node tests/e2e.mjs && node tests/pwa.mjs",
     "test:rust": "cd tauri && npm test",
     "test:desktop": "node tests/tauri.mjs",
     "shots": "node tests/shots.mjs"
