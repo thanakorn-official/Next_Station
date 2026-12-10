@@ -44,7 +44,10 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.evaluate(() => window.__app.setPref('senior')); await p.waitForTimeout(250);
   ok((await text(p, '.fare-n')) === '22', 'senior fare is 22', await text(p, '.fare-n'));
   await p.evaluate(() => window.__app.setPref('adult', { mrt_card: false, mrt_token: false })); await p.waitForTimeout(250);
-  ok((await text(p, '.fare-n')) !== '—' && (await text(p, '.who-note')).includes('เหรียญ MRT'), 'no MRT card: the token fare is used, and it says so', await text(p, '.who'));
+  await p.click('#pinfo'); await p.waitForTimeout(300);
+  ok((await text(p, '.fare-n')) !== '—' && (await p.getAttribute('#pinfo', 'class')).includes('warn') && (await text(p, '#mbox')).includes('เหรียญ MRT'),
+    'no MRT card: the token fare is used, and its info card says so', await text(p, '#mbox'));
+  await p.click('#idone2'); await p.waitForTimeout(250);
   await p.evaluate(() => window.__app.setPref('adult', { mrt_card: true })); await p.waitForTimeout(250);
 
   // route steps, per-system prices, transfers
@@ -55,7 +58,9 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok((await text(p, '.sum')).includes('เปลี่ยนสาย 1 ครั้ง'), 'BTS -> MRT trip counts one change of trains', await text(p, '.sum'));
   const parts = await p.$$eval('.box .fr .num', xs => xs.map(x => parseInt(x.innerText)));
   ok(parts.length === 3 && parts[0] + parts[1] === parts[2] && String(parts[2]) === await text(p, '.fare-n'), 'per-system fares add up to the ticket', JSON.stringify(parts));
-  ok((await text(p, '#sbody')).includes('ไม่ใช่ราคาประกาศ'), 'combined BTS + MRT fare is labelled as not official');
+  await p.click('#pinfo'); await p.waitForTimeout(250);
+  ok((await text(p, '#mbox')).includes('ไม่ได้ประกาศราคารวมนี้'), 'combined BTS + MRT fare is labelled as not official, in its info card', await text(p, '#mbox'));
+  await p.click('#idone2'); await p.waitForTimeout(250);
 
   // swap, clear, recent trips
   await p.click('#swap'); await p.waitForTimeout(300);
@@ -137,6 +142,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
   const mine = { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false };
   const fare = async (a, z, who, cards) => { await p.evaluate(([w, c]) => window.__app.setPref(w, c), [who, cards]); await trip(p, a, z); return text(p, '.fare-n'); };
+  const info = async () => { if (!(await p.$('#pinfo'))) return ''; await p.click('#pinfo'); await p.waitForTimeout(250); const s = await text(p, '#mbox'); await p.click('#idone2'); await p.waitForTimeout(250); return s; };
   ok(await fare('RN10', 'RN01', 'adult', mine) === '42', 'SRT Rangsit -> Krung Thep Aphiwat is 42 (fare table)', await text(p, '.fare-n'));
   ok(await fare('A8', 'A1', 'adult', mine) === '45', 'ARL Phaya Thai -> Suvarnabhumi is 45', await text(p, '.fare-n'));
   const withRabbit = await fare('BRT01', 'BRT14', 'student', mine), cash = await fare('BRT01', 'BRT14', 'student', { bts_stored: false });
@@ -146,12 +152,17 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   const parts = await p.$$eval('.box .fr .num', xs => xs.map(x => parseInt(x.innerText))), strip = await text(p, '.strip');
   ok(parts.length === 4 && parts[0] + parts[1] + parts[2] === parts[3] && String(parts[3]) === await text(p, '.fare-n') && /BRT.*BTS.*MRT/.test(strip),
     'BRT -> BTS -> MRT trip prices each system and adds them up', JSON.stringify(parts));
-  ok((await text(p, '#sbody')).includes('BRT กับ BTS กับ MRT'), 'a three-system fare names the systems it adds');
-  ok(await fare('N24', 'YL17', 'adult', mine) === '105' && (await text(p, '#sbody')).includes('แอปคำนวณเอง'),
+  ok((await info()).includes('BRT กับ BTS กับ MRT'), 'a three-system fare names the systems it adds, in its info card');
+  ok(await fare('N24', 'YL21', 'adult', mine) === '90' && (await info()).includes('แอปคำนวณเอง'),
     'a BTS fare the site underpriced is the lines summed, and says so', await text(p, '.fare-n'));
+  ok(await fare('BL21', 'PK29', 'adult', mine) === '111' && !/PP/.test(await text(p, '#sbody')),
+    'Phetchaburi -> Min Buri Market takes the short way, not round by the Purple line', await text(p, '.fare-n'));
+  await fare('BL21', 'PP11', 'adult', mine); if (!(await p.isVisible('.strip'))) await p.click('#more'); await p.waitForTimeout(250);
+  ok((await p.$$eval('.og', g => g.map(x => x.querySelectorAll('.sn-s').length).join())) === '2' && (await text(p, '.og .sn-p')).includes('รวม 2 สาย'),
+    'MRT Blue + Purple, paid as one fare, are framed together beside that fare', await p.$$eval('.og', g => g.length));
   ok(await fare('YL12', 'N8', 'adult', mine) === '65' && /MRT/.test(await text(p, '#sbody')),
     'Yellow -> Mo Chit goes through the MRT at Lat Phrao (no BTS track joins them)', await text(p, '.fare-n'));
-  ok(await fare('N8', 'E4', 'adult', mine) && !(await text(p, '#sbody')).includes('แอปคำนวณเอง'), 'a fare from the BTS site carries no computed note');
+  ok(await fare('N8', 'E4', 'adult', mine) && !(await info()).includes('แอปคำนวณเอง'), 'a fare from the BTS site carries no computed note');
   await fare('N17', 'PK16', 'adult', mine);
   ok((await text(p, '#sbody')).includes('ทางเดินเชื่อม'), 'Wat Phra Sri Mahathat on two BTS lines is a walk, not a ride', await text(p, '#sbody'));
   ok(errs.length === 0, 'no console errors on the new lines', errs.join(' | '));

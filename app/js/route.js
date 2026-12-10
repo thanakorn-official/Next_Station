@@ -64,7 +64,17 @@ function createRouter(stationIds,coords,track,ops){
     });
     return{nodes,edges,legs,pts,rides:nodes.length-1-legs.filter(l=>l.walk).length,transfers:legs.filter((l,i)=>l.walk||(i>0&&!legs[i-1].walk)).length};
   }
-  return{path,adj};
+  // distance (rides + WALKCOST per walk) from a to every station, keeping to the allowed operators' stations
+  function dist(a,allowed){
+    const d={},done=new Set();for(const id of has)d[id]=Infinity;if(!has.has(a))return d;d[a]=0;
+    while(true){
+      let u=null,best=Infinity;for(const id in d)if(!done.has(id)&&d[id]<best){best=d[id];u=id;}
+      if(u===null)break;done.add(u);
+      for(const e of adj[u]||[]){if(allowed&&!allowed.includes(ops[e.to]))continue;const nd=d[u]+e.cost;if(nd<d[e.to])d[e.to]=nd;}
+    }
+    return d;
+  }
+  return{path,dist,adj,WALKCOST};
 }
 root.createRouter=createRouter; if(typeof module!=='undefined')module.exports={createRouter,SEQ};
 })(typeof window!=='undefined'?window:globalThis);

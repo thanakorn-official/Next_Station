@@ -19,35 +19,26 @@ function createCore(D,CO,createRouter){
   // each interchange can be used both ways: [from station, to station, label]
   const XI=[];for(const[x,y,label]of D.interchanges)XI.push([x,y,label],[y,x,label]);
   // a trip within one operator is that operator's fare; a trip between operators is the sum of each operator's fare,
-  // changing at interchanges: two systems, or three with one in between (e.g. BRT -> BTS -> MRT). The way that is
-  // cheapest for the passenger (who: adult, student, senior, child or single; their total when it is known, else the
-  // adult total, after every known one) wins; on a tie, fewer systems, then the order of D.interchanges.
+  // changing at interchanges: two systems, or three with one in between (e.g. BRT -> BTS -> MRT). The way taken is
+  // the shortest (stops ridden on each operator's own lines + WALKCOST per walk between systems; a trip within one
+  // operator may go out through another system and back when that is shorter), or one at most WALKCOST longer that
+  // is cheaper for the passenger (who: adult, student, senior, child or single; their total when it is known, else
+  // the adult total, after every known one); then the shorter, then fewer systems, then the order of D.interchanges.
+  // how long a part is: stops ridden on the operator's own lines, WALKCOST for each walk between systems
+  const DC={};
+  const len=(op,x,y)=>{if(x===y)return 0;const k=op+'|'+x;return(DC[k]||(DC[k]=ROUTER.dist(x,[op])))[y];};
   function fare(aId,bId,who){
     const a=ST[aId],b=ST[bId]; who=who||'adult';
-    let best=null;
+    const cands=[];
     const rank=t=>t[who]!=null?[0,t[who]]:[1,t.adult];
-    const less=(k,j)=>k[0]<j[0]||(k[0]===j[0]&&k[1]<j[1]);
-    const consider=(legs,via,viaIds)=>{let t=legs[0].f;for(let i=1;i<legs.length;i++)t=sum(t,legs[i].f);
-      const k=rank(t);if(!best||less(k,best.k))best={k,r:{kind:'cross',total:t,legs,via,viaIds}};};
-    const same=a.op===b.op;
-    if(same){   // within one operator: its own fare, as the operator gives it
-      const f=opFare(a.op,aId,bId), direct=f?{kind:'direct',total:f,legs:[{op:a.op,from:aId,to:bId,f}]}:null;
-      if(direct&&!f.est)return direct;
-      // a fare the app had to work out (the site's own left a part out): the operator's planner may send the trip out
-      // through another system and back, e.g. Mo Chit -> Lat Phrao (Yellow) by BTS to Ha Yaek Lat Phrao, MRT Phahon
-      // Yothin -> Lat Phrao, then the Yellow Line; the cheaper of the two counts, the operator's own on a tie
-      for(const[x1,y1,l1]of XI){
-        const m=ST[y1].op; if(ST[x1].op!==a.op||m===a.op)continue;
-        const f1=opFare(a.op,aId,x1); if(!f1)continue;
-        for(const[x2,y2,l2]of XI){
-          if(ST[x2].op!==m||ST[y2].op!==b.op)continue;
-          const f2=opFare(m,y1,x2), f3=opFare(b.op,y2,bId); if(!f2||!f3)continue;
-          consider([{op:a.op,from:aId,to:x1,f:f1},{op:m,from:y1,to:x2,f:f2},{op:b.op,from:y2,to:bId,f:f3}],[l1,l2],[x1,y1,x2,y2]);
-        }
-      }
-      if(direct&&(!best||!less(best.k,rank(direct.total))))return direct;
-      return best?best.r:{kind:'missing'};
-    }
+    const consider=(legs,via,viaIds)=>{
+      let t=legs[0].f,L=len(legs[0].op,legs[0].from,legs[0].to);
+      for(let i=1;i<legs.length;i++){t=sum(t,legs[i].f);L+=ROUTER.WALKCOST+len(legs[i].op,legs[i].from,legs[i].to);}
+      // the operator's own fare for a trip on its own lines counts a walk shorter: it is left for a way that is clearly shorter
+      if(legs.length===1&&!t.est)L-=ROUTER.WALKCOST;
+      if(isFinite(L))cands.push({L,p:rank(t),r:legs.length===1?{kind:'direct',total:t,legs}:{kind:'cross',total:t,legs,via,viaIds}});
+    };
+    if(a.op===b.op){const f=opFare(a.op,aId,bId);if(f)consider([{op:a.op,from:aId,to:bId,f}]);}
     for(const[x,y,l]of XI){
       if(ST[x].op!==a.op||ST[y].op!==b.op)continue;
       const f1=opFare(a.op,aId,x), f2=opFare(b.op,y,bId); if(!f1||!f2)continue;
@@ -62,21 +53,22 @@ function createCore(D,CO,createRouter){
         consider([{op:a.op,from:aId,to:x1,f:f1},{op:m,from:y1,to:x2,f:f2},{op:b.op,from:y2,to:bId,f:f3}],[l1,l2],[x1,y1,x2,y2]);
       }
     }
-    return best?best.r:{kind:'missing'};
+    if(!cands.length)return{kind:'missing'};
+    // the shortest way, or one at most a walk longer that costs the passenger less (it takes about as long)
+    const min=Math.min(...cands.map(c=>c.L));
+    let best=null;
+    for(const c of cands){if(c.L>min+ROUTER.WALKCOST)continue;
+      if(!best||c.p[0]<best.p[0]||(c.p[0]===best.p[0]&&(c.p[1]<best.p[1]||(c.p[1]===best.p[1]&&c.L<best.L))))best=c;}
+    return best.r;
   }
-  // the operators a fare's route may pass through: BTS and BEM price their trips over the BTS + MRT network (BTS's
-  // Sukhumvit <-> Yellow trips count the MRT stop Phahon Yothin - Lat Phrao); SRT, ARL and BRT over their own lines
-  const NET={BTS:['BTS','MRT'],MRT:['BTS','MRT'],SRT:['SRT'],ARL:['ARL'],BRT:['BRT']};
-  // drawn route: each operator's part over its own network, through the interchanges the fare was priced on
+  // drawn route: each operator's part over its own lines (as its length was measured), walking between systems
   function composeRoute(a,b,r){
-    const A_=ST[a],B_=ST[b];
-    if(A_.op===B_.op)return ROUTER.path(a,b,NET[A_.op]);
-    r=r||fare(a,b); if(r.kind!=='cross')return ROUTER.path(a,b);
+    r=r||fare(a,b); if(r.kind==='missing')return ROUTER.path(a,b);
     const P=id=>[CO[id][0]*W,CO[id][1]*W], legs=[];
     for(let i=0;i<r.legs.length;i++){
       const l=r.legs[i];
       if(i>0){const p=r.legs[i-1];legs.push({walk:true,from:p.to,to:l.from,pts:[P(p.to),P(l.from)]});}
-      if(l.from!==l.to){const q=ROUTER.path(l.from,l.to,NET[l.op]);if(!q)return ROUTER.path(a,b);legs.push(...q.legs);}
+      if(l.from!==l.to){const q=ROUTER.path(l.from,l.to,[l.op]);if(!q)return ROUTER.path(a,b);legs.push(...q.legs);}
     }
     return{legs};
   }

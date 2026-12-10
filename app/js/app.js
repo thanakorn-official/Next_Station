@@ -26,7 +26,7 @@ const CARDS=[
   {id:'bts_stored',name:'บัตรเติมเงิน Rabbit',short:'Rabbit',op:'BTS',label:'BTS และ BRT',kind:'card',title:'Rabbit',sub:'บัตรเติมเงิน',use:['BTS','BRT'],tall:true,color:['#f7931e','#2b1500']},
   {id:'bts_single',name:'ตั๋วเที่ยวเดียว BTS',short:'ตั๋วเที่ยวเดียว',op:'BTS',kind:'ticket',title:'ตั๋วเที่ยวเดียว',sub:'ซื้อที่สถานี'},
   {id:'mrt_card',name:'บัตรโดยสาร MRT',short:'บัตร MRT',op:'MRT',kind:'card',title:'บัตร MRT',sub:'บัตรเติมเงิน'},
-  {id:'mrt_token',name:'เหรียญโดยสาร MRT',short:'เหรียญ MRT',op:'MRT',kind:'coin',title:'เหรียญ',sub:'ซื้อที่สถานี'}];
+  {id:'mrt_token',name:'เหรียญโดยสาร MRT',short:'เหรียญ MRT',op:'MRT',kind:'coin',title:'เหรียญ',sub:'ซื้อที่สถานี',color:['#23262e','#fff']}];
 const OPLINE={BTS:'1',MRT:'BL'};
 // the other ways a part of a trip is paid, which need no choice: SRT and ARL at their normal fare, BRT in cash
 const OTHERPAY=[['srt_fare','ราคาปกติ','ตั๋วสายสีแดง'],['arl_fare','ราคาปกติ','ตั๋ว ARL'],['brt_cash','เงินสด','เงินสด BRT']];
@@ -263,23 +263,33 @@ function stubBg(rt){
   if(!c.length)return'var(--ink-2)'; if(c.length===1)return c[0];
   return`linear-gradient(to bottom,${c.map((x,i)=>`${x} ${(i*100/c.length).toFixed(1)}% ${((i+1)*100/c.length).toFixed(1)}%`).join(',')})`;
 }
+// the route, step by step; the rows paid as one (e.g. MRT Blue, the walk at Tao Poon, MRT Purple) are framed together
+// with that system's price beside them
 function stripHtml(rt,pf){
-  const L=rt.legs, out=[]; let pi=0, prevOp=null;
+  const L=rt.legs, groups=[]; let pi=0;
   const WALK='repeating-linear-gradient(to bottom,var(--ink-2) 0 4px,transparent 4px 9px)';
-  const tagFor=op=>{if(op===prevOp)return'';prevOp=op;const p=pf&&pf.parts[pi]&&pf.parts[pi].op===op?pf.parts[pi++]:null;
-    return`<span class="sn-p"><span class="op">${op}</span>${p?`<span><b>${p.price}</b> บาท</span>`:''}</span>`;};
-  const row=(up,dn,nc,node,html,tag)=>`<li class="sn" style="--up:${up};--dn:${dn};--nc:${nc}"><span class="rail"><i class="node ${node}"></i></span><div class="sn-b">${html}</div>${tag||''}</li>`;
+  const row=(up,dn,nc,node,html)=>`<li class="sn" style="--up:${up};--dn:${dn};--nc:${nc}"><span class="rail"><i class="node ${node}"></i></span><div class="sn-b">${html}</div></li>`;
+  const ride=i=>{for(let j=i;j<L.length;j++)if(!L[j].walk)return opOf(L[j].line);return null;};
+  const back=i=>{for(let j=i;j>=0;j--)if(!L[j].walk)return opOf(L[j].line);return null;};
+  let cur=null;
+  const put=(op,html)=>{if(!cur||cur.op!==op){cur={op,rows:[]};groups.push(cur);}cur.rows.push(html);};
   L.forEach((l,i)=>{
     const prev=L[i-1], next=L[i+1];
     if(l.walk){
       const t=!prev?`เดินจาก <b>${ST[l.from].th}</b> ${code(l.from)} ตามทางเชื่อม`:!next?`เดินไป <b>${ST[l.to].th}</b> ${code(l.to)} ตามทางเชื่อม`:'เดินเปลี่ยนสาย ตามทางเชื่อม';
-      out.push(`<li class="sn wk" style="--up:${prev?WALK:'transparent'};--dn:${next?WALK:'transparent'}"><span class="rail"></span><div class="sn-b"><div class="sn-w">${t}</div></div></li>`);return;}
-    const c=PAL[l.line].ring, ride=`<div class="sn-s">${linePill(l.line)}<span class="ride">นั่ง ${l.stops.length-1} สถานี</span></div>`, tag=tagFor(opOf(l.line));
-    if(!prev||prev.walk) out.push(row(prev?WALK:'transparent',c,c,'',`<div class="sn-t">ขึ้นที่ <b>${ST[l.from].th}</b> ${code(l.from)}</div>${ride}`,tag));
-    else out.push(row(PAL[prev.line].ring,c,'var(--ink)','xf',`<div class="sn-t">เปลี่ยนสายที่ <b>${ST[l.from].th}</b> ${code(l.from)}</div>${ride}`,tag));
-    if(!next||next.walk) out.push(row(c,next?WALK:'transparent',c,next?'':'end',`<div class="sn-t">ลงที่ <b>${ST[l.to].th}</b> ${code(l.to)}</div>`));
+      const op=back(i-1)&&back(i-1)===ride(i+1)?back(i-1):null;   // a walk between two lines of one system is part of its trip
+      put(op,`<li class="sn wk" style="--up:${prev?WALK:'transparent'};--dn:${next?WALK:'transparent'}"><span class="rail"></span><div class="sn-b"><div class="sn-w">${t}</div></div></li>`);return;}
+    const c=PAL[l.line].ring, rd=`<div class="sn-s">${linePill(l.line)}<span class="ride">นั่ง ${l.stops.length-1} สถานี</span></div>`, op=opOf(l.line);
+    if(!prev||prev.walk) put(op,row(prev?WALK:'transparent',c,c,'',`<div class="sn-t">ขึ้นที่ <b>${ST[l.from].th}</b> ${code(l.from)}</div>${rd}`));
+    else put(op,row(PAL[prev.line].ring,c,'var(--ink)','xf',`<div class="sn-t">เปลี่ยนสายที่ <b>${ST[l.from].th}</b> ${code(l.from)}</div>${rd}`));
+    if(!next||next.walk) put(op,row(c,next?WALK:'transparent',c,next?'':'end',`<div class="sn-t">ลงที่ <b>${ST[l.to].th}</b> ${code(l.to)}</div>`));
   });
-  return`<ol class="strip">${out.join('')}</ol>`;
+  return`<ol class="strip">${groups.map(g=>{
+    if(!g.op)return g.rows.join('');
+    const p=pf&&pf.parts[pi]&&pf.parts[pi].op===g.op?pf.parts[pi++]:null;
+    const n=g.rows.filter(h=>h.includes('class="sn-s"')).length;   // lines ridden on this one fare
+    return`<li class="og"><ol>${g.rows.join('')}</ol><span class="sn-p"><span class="op">${g.op}</span>${p?`<span><b>${p.price}</b> บาท</span>`:''}${n>1?`<small>รวม ${n} สาย</small>`:''}</span></li>`;
+  }).join('')}</ol>`;
 }
 // the fare for each kind of passenger, one row of three
 const TYPES=[['บุคคลทั่วไป','adult'],['นักเรียน / นักศึกษา','student'],['ผู้สูงอายุ','senior']];
@@ -307,16 +317,18 @@ function renderSheet(fresh){
     `<span class="sum-x">${ICON.change}${xfers?`เปลี่ยนสาย ${xfers} ครั้ง`:'ไม่ต้องเปลี่ยนสาย'}</span></div></div>`;
   let warn='';
   if(walkOnly) warn=`<div class="info">สองสถานีนี้มีทางเดินเชื่อมถึงกัน ไม่ต้องนั่งรถไฟ</div>`;
-  // the warnings about the price itself go in the price card, under the cards it was worked out with
-  const notes=[];
-  if(missing) notes.push('ยังไม่มีข้อมูลราคาของคู่สถานีนี้ ข้อมูลยังเก็บไม่ครบ');
+  // what to know about the price: behind the (i) button of the price card, in a card of its own
+  const notes=[];   // [warn?, title, text]
+  if(missing) notes.push([1,'ยังไม่มีราคาของคู่สถานีนี้','ข้อมูลราคายังเก็บไม่ครบ']);
   else if(!walkOnly){
     const fb=[...new Set(pf.parts.filter(x=>x.fallback&&x.price>0).map(x=>x.op))];
-    if(fb.length) notes.push(`ไม่ได้เลือกบัตรที่ใช้กับ ${fb.join(' และ ')} ไว้ จึงคิดราคา${fb.map(o=>o==='MRT'?'เหรียญ MRT':'ตั๋วเที่ยวเดียว BTS').join(' และ ')}`);
-    if(price==null) notes.push(`บัตรที่เลือกไว้ใช้กับ ${[...new Set(pf.missing)].join(' และ ')} ไม่ได้ กด “เปลี่ยนบัตร” เพื่อเลือกบัตรที่มี`);
-    if(r.kind==='cross'&&pf.parts.length>1) notes.push(`ราคานี้คือ ${[...new Set(pf.parts.map(x=>x.op))].join(' กับ ')} รวมกัน (เปลี่ยนระบบที่ ${r.via.join(' และ ')}) ไม่ใช่ราคาประกาศของผู้ให้บริการ`);
+    if(fb.length) notes.push([1,`ไม่ได้เลือกบัตรที่ใช้กับ ${fb.join(' และ ')}`,`จึงคิดราคา${fb.map(o=>o==='MRT'?'เหรียญ MRT':'ตั๋วเที่ยวเดียว BTS').join(' และ ')} ที่ซื้อได้ที่สถานี ถ้ามีบัตร กด “เปลี่ยนบัตร” แล้วเลือกบัตรนั้น`]);
+    if(price==null) notes.push([1,'บัตรที่เลือกใช้ไม่ได้',`บัตรที่เลือกไว้ใช้กับ ${[...new Set(pf.missing)].join(' และ ')} ไม่ได้ กด “เปลี่ยนบัตร” เพื่อเลือกบัตรที่มี`]);
+    const ops=[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.op))];
+    if(r.kind==='cross'&&ops.length>1) notes.push([0,`ราคารวม ${ops.length} ระบบ`,`ราคานี้คือ ${ops.join(' กับ ')} รวมกัน ต้องออกจากระบบหนึ่งแล้วจ่ายใหม่อีกระบบ ที่ ${r.via.join(' และ ')} ผู้ให้บริการไม่ได้ประกาศราคารวมนี้เอง แอปบวกราคาของแต่ละระบบให้`]);
+    if(t.est) notes.push([0,'ราคา BTS ส่วนนี้แอปคำนวณเอง','บวกราคาของแต่ละสาย เพราะเว็บ BTS ไม่มีราคาคู่นี้ หรือให้ราคาที่ไม่ได้รวมค่าสายสีเหลือง ชมพู หรือทอง']);
   }
-  if(!missing&&!walkOnly&&t.est) warn+=`<div class="info">ราคา BTS ช่วงนี้แอปคำนวณเอง โดยบวกราคาของแต่ละสาย เพราะเว็บ BTS ไม่มีราคาคู่นี้ หรือให้ราคาที่ไม่ได้รวมค่าสายสีเหลือง</div>`;
+  const warnN=notes.filter(n=>n[0]).length;
   // the price on a ticket: the stations on the stub, the fare on the tear-off
   const ticket=walkOnly?'':`<div class="ticket${fresh?' new':''}" style="--lc:${lc}"><div class="tk-route" style="--stub:${rt?stubBg(rt):'var(--ink-2)'}">`+
     `<div class="tk-stop a"><span class="mk a"></span><span class="tk-name">${A.th} ${code(A.id)}</span></div>`+
@@ -324,8 +336,9 @@ function renderSheet(fresh){
     `<div class="tk-fare" aria-label="${price!=null?`ค่าโดยสาร ${price} บาท`:'ยังไม่มีราคา'}"><div class="fare-n">${price!=null?price:'—'}</div><div class="tk-unit">บาท</div></div></div>`;
   // who pays, and the cards they pay with, each drawn as a small card; then a way to change them
   const usedIds=missing||walkOnly?[]:[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.card))];   // a 0 baht part is a walk: no card
-  const pay=walkOnly?'':`<div class="who"><div class="who-t"><b>ราคา${who()[1]}</b><span class="minis">${usedIds.length?usedIds.map(miniCard).join(''):missing?'':'<span class="nomini">ยังไม่มีบัตรที่ใช้ได้</span>'}</span></div>`+
-    `<button class="fare-c" id="prefl">${ICON.card}เปลี่ยนบัตร</button>${notes.map(n=>`<p class="who-note">${n}</p>`).join('')}</div>`;
+  const ibtn=notes.length?`<button class="ibtn${warnN?' warn':''}" id="pinfo" aria-haspopup="dialog">${warnN?ICON.warn:ICON.info}${warnN?'อ่านก่อน':'รายละเอียด'}</button>`:'';
+  const pay=walkOnly?'':`<div class="who"><div class="who-t"><span class="who-h"><b>ราคา${who()[1]}</b>${ibtn}</span><span class="minis">${usedIds.length?usedIds.map(miniCard).join(''):missing?'':'<span class="nomini">ยังไม่มีบัตรที่ใช้ได้</span>'}</span></div>`+
+    `<button class="fare-c" id="prefl">${ICON.card}เปลี่ยนบัตร</button></div>`;
   const more=`<button class="btn more" id="more" aria-expanded="${expanded}" aria-controls="sbody">${ICON.map}${expanded?'ซ่อนวิธีเดินทาง':'ดูวิธีเดินทาง'}${ICON.chev}</button>`;
   const TYI={adult:ICON.person,student:ICON.grad,senior:ICON.senior};
   const detailsHtml=()=>{let details='';
@@ -344,6 +357,7 @@ function renderSheet(fresh){
   body.innerHTML=ticket+pay+warn+sum+more+(expanded?detailsHtml():'');
   if(!expanded)warmLater(detailsHtml);
   $('#more').onclick=toggleExpand; const pl=$('#prefl'); if(pl)pl.onclick=openPref;
+  const ib=$('#pinfo'); if(ib)ib.onclick=()=>openInfo(notes,missing?null:pf,price);
 }
 /* The first time a block of Thai text is shown, the browser shapes every word (about 0.1 s on a phone),
    which made the first "ดูวิธีเดินทาง" stall. Lay the hidden details out once while the phone is idle. */
@@ -480,12 +494,31 @@ function miniCard(id){
   const p=c?payColor(c):{ring:PAL[OTHERLINE[id]].ring,on:PAL[OTHERLINE[id]].on}, kind=c?c.kind:'ticket';
   return`<span class="mc"><i class="mini${c&&c.tall?' tall':''}" data-kind="${kind}" style="--c:${p.ring};--on:${p.on}" aria-hidden="true">${kind==='card'?'<i class="emv"></i>':''}</i>${CARDSHORT[id]}</span>`;
 }
+// the price card's (i): the parts of the price, then what to know about it, one short card each
+function openInfo(notes,pf,price){
+  const parts=pf?pf.parts.filter(x=>x.price>0):[];
+  openModal('รายละเอียดราคา',`<div class="mh"><h2>รายละเอียดราคา</h2><button class="x" id="iclose" aria-label="ปิด">${ICON.close}</button></div>`+
+    `<div class="itot"><span>ราคา${who()[1]}</span><span><b>${price!=null?price:'—'}</b> บาท</span></div>`+
+    (parts.length?`<ol class="iparts">${parts.map(x=>`<li>${miniCard(x.card)}<span class="ip-r"><b>${x.op}</b> ${ST[x.from].th} → ${ST[x.to].th}</span><span class="ip-p"><b>${x.price}</b> บาท</span></li>`).join('')}</ol>`:'')+
+    notes.map(([w,h,s])=>`<div class="inote${w?' warn':''}">${w?ICON.warn:ICON.info}<div><b>${h}</b><p>${s}</p></div></div>`).join('')+
+    `<div class="mfoot"><button class="btn primary" id="idone2">เข้าใจแล้ว</button></div>`);
+  $('#iclose').onclick=closeModal; $('#idone2').onclick=closeModal;
+}
+// the dialog's ways to pay, by kind; each drawn after the real card or token (not a copy of it) with the lines it works on
+const PAYGROUPS=[['บัตรเติมเงิน','ใช้ได้หลายเที่ยว เติมเงินที่สถานี',['bts_stored','mrt_card']],['ซื้อที่สถานี','ใช้ได้เที่ยวเดียว ซื้อก่อนขึ้นรถ',['bts_single','mrt_token']]];
+const PAYUSE={bts_stored:[['1','BTS'],['BRT','BRT']],bts_single:[['1','BTS']],mrt_card:[['BL','MRT']],mrt_token:[['BL','MRT']]};
+const WAVES='<svg class="nfc" viewBox="0 0 16 16"><path d="M5 4.5a5 5 0 0 1 0 7M8 2.8a8 8 0 0 1 0 10.4M11 1a11 11 0 0 1 0 14"/></svg>';
+const ART={
+  bts_stored:`<i class="ears"><i></i><i></i></i><b class="wm">rabbit</b>${WAVES}`,
+  mrt_card:`<i class="band"></i><b class="wm">MRT</b><small>STORED VALUE</small>${WAVES}`,
+  bts_single:`<i class="band"></i><b class="wm">BTS</b><small>SINGLE JOURNEY</small>`,
+  mrt_token:`<i class="rim"></i><b class="wm">MRT</b>`};
 function openPref(){
   openModal('บัตรของฉัน',`<div class="mh"><h2>บัตรของฉัน</h2><button class="x" id="pclose" aria-label="ปิด">${ICON.close}</button></div>
   <p class="msub">เลือกแล้วใช้ได้ทันที แอปจำไว้ในเครื่องนี้</p>
   <h3 id="who-h">ผู้โดยสาร</h3><div class="whogrid" role="radiogroup" aria-labelledby="who-h">`+WHO.map(([k,n,,d])=>`<label class="opt${PREF.who===k?' on':''}"><input type="radio" class="sr" name="who" value="${k}"${PREF.who===k?' checked':''}><span class="ot">${n}</span>${d?`<small>${d}</small>`:''}<span class="tick" aria-hidden="true">${ICON.check}</span></label>`).join('')+`</div>`+
-  `<h3>จ่ายด้วย<small>เลือกได้หลายอย่าง แอปจะใช้แบบที่ถูกที่สุดในแต่ละช่วง</small></h3><div class="wallet">`+CARDS.map(c=>{const p=payColor(c),on=!!PREF.cards[c.id];
-    return`<label class="pay${on?' on':''}" data-kind="${c.kind}" style="--c:${p.ring};--on:${p.on}"><input type="checkbox" class="sr" data-card="${c.id}"${on?' checked':''}><span class="face"><span class="op">${c.label||c.op}</span> <span class="nm">${c.title}</span> <span class="sub">${c.sub}</span></span><span class="tick" aria-hidden="true">${ICON.check}</span></label>`;}).join('')+`</div>`+
+  `<h3>จ่ายด้วย<small>เลือกได้หลายอย่าง แอปจะใช้แบบที่ถูกที่สุดในแต่ละช่วง</small></h3>`+PAYGROUPS.map(([h,s,ids])=>`<div class="pgrp"><div class="pg-h"><b>${h}</b><small>${s}</small></div><div class="wallet">`+ids.map(id=>{const c=CARDS.find(x=>x.id===id),on=!!PREF.cards[id];
+    return`<label class="pay${on?' on':''}"><input type="checkbox" class="sr" data-card="${id}"${on?' checked':''}><span class="art art-${id}" aria-hidden="true">${ART[id]}</span><span class="pc"><span class="nm">${c.short}</span><span class="use">${PAYUSE[id].map(([l,n])=>`<i data-l="${l}" style="--c:${PAL[l].ring}">${n}</i>`).join('')}</span></span><span class="tick" aria-hidden="true">${ICON.check}</span></label>`;}).join('')+`</div></div>`).join('')+
   `  <details class="how"><summary>ราคาคิดอย่างไร${ICON.chev}</summary><p class="note">เว็บ BTS และ BEM ไม่ได้แยกราคา Rabbit หรือ EMV แอปจึงใช้ราคา “เติมเงิน” ของ BTS และราคา “บัตรโดยสาร” ของ MRT ${UI.otherNote}</p></details>
   <div class="mfoot"><button class="btn primary" id="pdone">เสร็จ</button></div>`);
   // update in place, so keyboard focus stays on the option just changed
@@ -495,8 +528,7 @@ function openPref(){
   $('#pdone').onclick=closeModal; $('#pclose').onclick=closeModal;
 }
 // line colours change with the theme, also while the dialog is open
-theme.on(()=>mbox.querySelectorAll('.pay').forEach(l=>{const c=CARDS.find(x=>x.id===l.querySelector('input').dataset.card),p=payColor(c);
-  l.style.setProperty('--c',p.ring);l.style.setProperty('--on',p.on);}));
+theme.on(()=>mbox.querySelectorAll('.use i').forEach(i=>i.style.setProperty('--c',PAL[i.dataset.l].ring)));
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
 $('#prefbtn').onclick=openPref;
 /* the menu (cards, theme): opens beside its button; a tap elsewhere or Escape closes it */

@@ -6,7 +6,7 @@
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 /// Map size in drawing units (the map image is laid out as 1932 x 1932).
 pub const W: f64 = 1932.0;
@@ -271,6 +271,8 @@ pub struct Net {
     adj: Vec<Vec<Edge>>,
     /// each interchange both ways: (from station, to station, label)
     xi: Vec<(String, String, String)>,
+    /// distances from a station over one operator's lines, by "op|station" (see [`Net::len`])
+    dists: Mutex<HashMap<String, Vec<u64>>>,
 }
 
 fn add(a: Option<i32>, b: Option<i32>) -> Option<i32> {
@@ -298,7 +300,7 @@ impl Net {
             link(a, b, None, WALKCOST);
         }
         let xi = data.interchanges.iter().flat_map(|(x, y, l)| [(x.clone(), y.clone(), l.clone()), (y.clone(), x.clone(), l.clone())]).collect();
-        Ok(Net { data, idx, adj, xi })
+        Ok(Net { data, idx, adj, xi, dists: Mutex::new(HashMap::new()) })
     }
 
     pub fn station(&self, id: &str) -> Option<&Station> {
@@ -393,47 +395,94 @@ impl Net {
         }
     }
 
+    /// Distance (rides + WALKCOST per walk) from `a` to every station, keeping to the `allowed` operators' stations
+    /// (`dist` in route.js).
+    pub fn dist(&self, a: &str, allowed: Option<&[&str]>) -> Vec<u64> {
+        let n = self.data.stations.len();
+        let mut d = vec![INF; n];
+        let Some(&ia) = self.idx.get(a) else { return d };
+        let mut done = vec![false; n];
+        d[ia] = 0;
+        loop {
+            let mut u = None;
+            let mut best = INF;
+            for i in 0..n {
+                if !done[i] && d[i] < best {
+                    best = d[i];
+                    u = Some(i);
+                }
+            }
+            let Some(u) = u else { break };
+            done[u] = true;
+            for e in &self.adj[u] {
+                if allowed.is_some_and(|ok| !ok.contains(&self.data.stations[e.to].op.as_str())) {
+                    continue;
+                }
+                let nd = d[u] + e.cost;
+                if nd < d[e.to] {
+                    d[e.to] = nd;
+                }
+            }
+        }
+        d
+    }
+
+    /// How long a part is: stops ridden on the operator's own lines (None: no way on them).
+    fn len(&self, op: &str, x: &str, y: &str) -> Option<i64> {
+        if x == y {
+            return Some(0);
+        }
+        let &iy = self.idx.get(y)?;
+        let mut m = self.dists.lock().unwrap();
+        let d = m.entry(format!("{op}|{x}")).or_insert_with(|| self.dist(x, Some(&[op])));
+        (d[iy] != INF).then(|| d[iy] as i64)
+    }
+
     /// Fare between two stations for a passenger (`who`: adult, student, senior, child or single). Within one
     /// operator, that operator's fare; between operators, the sum of each operator's fare, changing at interchanges:
-    /// two systems, or three with one in between. The way cheapest for the passenger wins; on a tie, fewer systems,
-    /// then the order of the interchanges in the data.
+    /// two systems, or three with one in between. The way taken is the shortest (stops ridden on each operator's own
+    /// lines + WALKCOST per walk between systems; a trip within one operator may go out through another system and
+    /// back when that is shorter; the operator's own fare for a trip on its own lines counts a walk shorter), or one
+    /// at most WALKCOST longer that is cheaper for the passenger; then the shorter, then fewer systems, then the order
+    /// of the interchanges in the data.
     pub fn fare(&self, a: &str, b: &str, who: &str) -> FareResult {
         let (Some(sa), Some(sb)) = (self.station(a), self.station(b)) else { return FareResult::missing() };
         let who = if who.is_empty() { "adult" } else { who };
-        // within one operator: its own fare, as the operator gives it
-        let direct = if sa.op == sb.op {
-            match self.op_fare(&sa.op, a, b) {
-                Some(f) if !f.est => {
-                    return FareResult { kind: "direct".into(), total: Some(f.clone()), legs: vec![FareLeg { op: sa.op.clone(), from: a.into(), to: b.into(), f }], via: None, via_ids: None }
-                }
-                Some(f) => Some(FareResult { kind: "direct".into(), total: Some(f.clone()), legs: vec![FareLeg { op: sa.op.clone(), from: a.into(), to: b.into(), f }], via: None, via_ids: None }),
-                None => None,
-            }
-        } else {
-            None
-        };
         let op_of = |id: &str| self.station(id).map_or("", |s| s.op.as_str());
         let leg = |op: &str, from: &str, to: &str, f: Fare| FareLeg { op: op.into(), from: from.into(), to: to.into(), f };
-        let mut best: Option<((u8, i32), FareResult)> = None;
+        let mut cands: Vec<(i64, (u8, i32), FareResult)> = vec![];
         let mut consider = |legs: Vec<FareLeg>, via: Vec<String>, ids: Vec<String>| {
             let t = legs.iter().skip(1).fold(legs[0].f.clone(), |t, l| Self::sum(&t, &l.f));
+            let mut len = 0i64;
+            for (i, l) in legs.iter().enumerate() {
+                let Some(d) = self.len(&l.op, &l.from, &l.to) else { return };
+                len += d + if i > 0 { WALKCOST as i64 } else { 0 };
+            }
             let k = Self::rank(&t, who);
-            if best.as_ref().map_or(true, |(bk, _)| k < *bk) {
-                best = Some((k, FareResult { kind: "cross".into(), total: Some(t), legs, via: Some(via), via_ids: Some(ids) }));
+            if legs.len() == 1 {
+                if !t.est {
+                    len -= WALKCOST as i64;
+                }
+                cands.push((len, k, FareResult { kind: "direct".into(), total: Some(t), legs, via: None, via_ids: None }));
+            } else {
+                cands.push((len, k, FareResult { kind: "cross".into(), total: Some(t), legs, via: Some(via), via_ids: Some(ids) }));
             }
         };
+        if sa.op == sb.op {
+            if let Some(f) = self.op_fare(&sa.op, a, b) {
+                consider(vec![leg(&sa.op, a, b, f)], vec![], vec![]);
+            }
+        }
         for (x, y, l) in &self.xi {
-            if sa.op == sb.op || op_of(x) != sa.op || op_of(y) != sb.op {
+            if op_of(x) != sa.op || op_of(y) != sb.op {
                 continue;
             }
             let (Some(f1), Some(f2)) = (self.op_fare(&sa.op, a, x), self.op_fare(&sb.op, y, b)) else { continue };
             consider(vec![leg(&sa.op, a, x, f1), leg(&sb.op, y, b, f2)], vec![l.clone()], vec![x.clone(), y.clone()]);
         }
         for (x1, y1, l1) in &self.xi {
-            // between operators: through one other system in the middle. Within one operator whose fare the app had
-            // to work out (the site's own left a part out): out through another system and back may be cheaper
             let m = op_of(y1);
-            if op_of(x1) != sa.op || m == sb.op || m == sa.op {
+            if op_of(x1) != sa.op || m == sb.op {
                 continue;
             }
             let Some(f1) = self.op_fare(&sa.op, a, x1) else { continue };
@@ -449,14 +498,18 @@ impl Net {
                 );
             }
         }
-        if let Some(d) = direct {
-            // the operator's own fare on a tie
-            let dk = Self::rank(d.total.as_ref().unwrap(), who);
-            if best.as_ref().map_or(true, |(bk, _)| !(*bk < dk)) {
-                return d;
+        let Some(min) = cands.iter().map(|c| c.0).min() else { return FareResult::missing() };
+        // the shortest way, or one at most a walk longer that costs the passenger less (it takes about as long)
+        let mut best: Option<(i64, (u8, i32), FareResult)> = None;
+        for c in cands {
+            if c.0 > min + WALKCOST as i64 {
+                continue;
+            }
+            if best.as_ref().map_or(true, |b| (c.1, c.0) < (b.1, b.0)) {
+                best = Some(c);
             }
         }
-        best.map_or_else(FareResult::missing, |(_, r)| r)
+        best.map_or_else(FareResult::missing, |b| b.2)
     }
 
     // ------------------------------------------------------------ routes
@@ -543,13 +596,9 @@ impl Net {
         Some(Route { rides: Some(nodes.len() - 1 - walks), transfers: Some(transfers), legs })
     }
 
-    /// Drawn route: each operator's part over its own network, through the interchanges the fare was priced on.
+    /// Drawn route: each operator's part over its own lines (as its length was measured), walking between systems.
     pub fn compose_route(&self, a: &str, b: &str, r: &FareResult) -> Option<Route> {
-        let (sa, sb) = (self.station(a)?, self.station(b)?);
-        if sa.op == sb.op {
-            return self.path(a, b, network(&sa.op));
-        }
-        if r.kind != "cross" {
+        if r.kind == "missing" {
             return self.path(a, b, None);
         }
         let mut legs: Vec<Leg> = vec![];
@@ -559,7 +608,7 @@ impl Net {
                 legs.push(Leg { walk: true, line: None, from: p.to.clone(), to: l.from.clone(), stops: vec![], pts: vec![self.p(&p.to), self.p(&l.from)] });
             }
             if l.from != l.to {
-                match self.path(&l.from, &l.to, network(&l.op)) {
+                match self.path(&l.from, &l.to, Some(&[l.op.as_str()])) {
                     Some(q) => legs.extend(q.legs),
                     None => return self.path(a, b, None),
                 }
@@ -681,11 +730,13 @@ mod tests {
 
     #[test]
     fn bts_fares_the_site_got_wrong_are_the_lines_summed() {
-        // the site priced Yellow -> Sukhumvit without the Yellow part (YL12 -> N8: 17) and had no fare from Krung Thon Buri
-        let t = net().fare("YL12", "N8", "adult").total.unwrap();
-        assert_eq!((t.adult, t.est), (Some(62), true));
-        assert_eq!(net().fare("PK14", "YL01", "adult").total.unwrap().adult, Some(55));
+        // the site priced Khu Khot -> Si Iam without the MRT and Yellow parts (45); no fare from Krung Thon Buri
+        let t = net().fare("N24", "E15", "adult").total.unwrap();
+        assert_eq!(t.adult, Some(65));
         assert_eq!(net().fare("G1", "N8", "adult").total.unwrap().adult, Some(47));
+        // no BTS track joins Yellow and Sukhumvit at Lat Phrao: Yellow -> Mo Chit changes to the MRT there
+        let r = net().fare("YL12", "N8", "adult");
+        assert_eq!((r.total.unwrap().adult, r.via_ids), (Some(65), ids(&["YL01", "BL15", "BL13", "N8"])));
         // fares the site got right are not marked
         assert!(!net().fare("N8", "E4", "adult").total.unwrap().est);
     }
@@ -700,10 +751,14 @@ mod tests {
     }
 
     #[test]
-    fn each_passenger_gets_the_way_cheapest_for_them() {
-        // adults save by changing to the SRT Red at Lak Si (Pink line); seniors pay half on BTS + MRT but the full SRT fare
+    fn the_shortest_way_is_taken() {
+        // Khu Khot -> Don Mueang: the Pink line to Lak Si and the SRT Red, for every passenger
         assert_eq!(net().fare("N24", "RN02", "adult").via_ids, ids(&["PK14", "RN06"]));
-        assert_eq!(net().fare("N24", "RN02", "senior").via_ids, ids(&["N8", "BL13", "BL11", "RN01"]));
+        assert_eq!(net().fare("N24", "RN02", "senior").via_ids, ids(&["PK14", "RN06"]));
+        // Phetchaburi -> Min Buri Market: Blue, Sukhumvit, Pink; not round by Tao Poon and the Purple line
+        assert_eq!(net().fare("BL21", "PK29", "adult").legs.iter().map(|l| l.op.as_str()).collect::<Vec<_>>(), ["MRT", "BTS"]);
+        // Chatuchak Park -> Asok stays on BTS at the site's fare rather than a cheaper detour through the MRT
+        assert_eq!(net().fare("N14", "E4", "adult").kind, "direct");
     }
 
     #[test]

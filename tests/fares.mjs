@@ -24,10 +24,16 @@ for (const r of rows('mrt_fares.jsonl')) for (const [a, b] of [[r.from, r.to], [
   if (r.token[who] != null) { const t = price(a, b, who, TOKEN); ok(t.total === r.token[who], `MRT ${a}>${b} ${who} token: app ${t.total}, BEM ${r.token[who]}`); }
 }
 
-// BTS: a trip the site prices in full (it stays on BTS tracks) costs exactly what the site says. The site's figure
+// BTS: the app takes the shortest way, which may leave BTS (then it must be shorter). A trip that stays on BTS and
+// that the site prices in full costs exactly what the site says. The site's figure
 // leaves out the other system's part when its planner sends the trip through the MRT, and the Yellow/Pink/Gold part
 // of some long trips; there the app charges each line's own fare, which is never below the site's partial figure
 // unless the app found a cheaper real route through another system.
+// a trip that leaves BTS must be no longer (stops ridden, walks counted) than the BTS-only way, or, when the site's
+// fare left a part out, at most a walk longer and cheaper
+const ROUTER = W.createRouter(W.DATA.stations.map(s => s.id), W.COORDS, {}, Object.fromEntries(W.DATA.stations.map(s => [s.id, s.op])));
+const steps = q => q.legs.reduce((n, l) => n + (l.walk ? ROUTER.WALKCOST : l.stops.length - 1), 0);
+const shorter = (a, b, est) => steps(core.plan(a, b, { who: 'adult', cards: CARD }).route) <= steps(ROUTER.path(a, b, ['BTS'])) + (est ? ROUTER.WALKCOST : 0);
 const B = W.DATA.bts, SITE = { single: 0, student: 1, adult: 2, senior: 3 };
 let exact = 0, summed = 0;
 for (const r of rows('bts_fares.jsonl')) {
@@ -36,11 +42,13 @@ for (const r of rows('bts_fares.jsonl')) {
   const sameAsSite = [0, 1, 2, 3].every(i => row[i] === site[i]) && !row[7];
   for (const who of WHO) {
     const p = price(r.from, r.to, who, CARD);
-    if (sameAsSite) ok(p.total === site[SITE[who]], `BTS ${r.from}>${r.to} ${who}: app ${p.total}, site ${site[SITE[who]]}`);
-    else ok(p.total >= site[SITE[who]] || p.parts.some(x => x.op !== 'BTS'), `BTS ${r.from}>${r.to} ${who}: app ${p.total} below the site's ${site[SITE[who]]}`);
+    const onBts = p.parts.every(x => x.op === 'BTS');
+    if (sameAsSite && onBts) ok(p.total === site[SITE[who]], `BTS ${r.from}>${r.to} ${who}: app ${p.total}, site ${site[SITE[who]]}`);
+    else if (onBts) ok(p.total >= site[SITE[who]], `BTS ${r.from}>${r.to} ${who}: app ${p.total} below the site's ${site[SITE[who]]}`);
+    else ok(shorter(r.from, r.to, !!row[7]), `BTS ${r.from}>${r.to} ${who}: leaves BTS for a way that is not shorter`);
   }
   const s = price(r.from, r.to, 'adult', TOKEN);
-  if (sameAsSite) ok(s.total === site[0], `BTS ${r.from}>${r.to} single: app ${s.total}, site ${site[0]}`);
+  if (sameAsSite && s.parts.every(x => x.op === 'BTS')) ok(s.total === site[0], `BTS ${r.from}>${r.to} single: app ${s.total}, site ${site[0]}`);
   sameAsSite ? exact++ : summed++;
 }
 
@@ -51,8 +59,12 @@ const cases = [
   ['BL12', 'YL01', 'student', CARD, 20, ['MRT']],
   // Sukhumvit + Yellow: the site adds the two lines' fares (17 + 28)
   ['E14', 'YL20', 'adult', CARD, 45, ['BTS']],
-  // Mo Chit -> Lat Phrao (Yellow): BTS to Ha Yaek Lat Phrao, MRT Phahon Yothin -> Lat Phrao (the site leaves the 17 out)
+  // Khu Khot -> Lat Phrao (Yellow): BTS to Ha Yaek Lat Phrao, MRT Phahon Yothin -> Lat Phrao (the site leaves the 17 out)
   ['N24', 'YL01', 'adult', CARD, 62, ['BTS', 'MRT']],
+  // Phetchaburi -> Min Buri Market: the short way (Blue, Sukhumvit, Pink), not round by Tao Poon and the Purple Line
+  ['BL21', 'PK29', 'adult', CARD, 111, ['MRT', 'BTS']],
+  // Chatuchak Park -> Asok: BTS the whole way at the site's fare, not a cheaper detour through the MRT
+  ['N14', 'E4', 'adult', CARD, 65, ['BTS']],
 ];
 for (const [a, b, who, cards, want, ops] of cases) {
   const p = price(a, b, who, cards), paid = p.parts.filter(x => x.price > 0).map(x => x.op);

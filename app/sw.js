@@ -2,7 +2,7 @@
 // V is rewritten by tools/build_data.py with a hash of the app files, so a new build replaces the old cache.
 // FILES are stored at install, all from one build, and served from that snapshot until the next build's worker takes over;
 // they are never refreshed one by one (that mixed an old index.html with a new app.js). Map tiles are cached when first viewed.
-const V='fare-d2caefc6d9';
+const V='fare-aa31c30468';
 const FILES=['./','index.html','table.html','manifest.webmanifest',
   'css/base.css','css/app.css','css/table.css',
   'js/data.js','js/coords.js','js/route.js','js/core.js','js/tiles.js','js/ui.js','js/app.js','js/table.js',

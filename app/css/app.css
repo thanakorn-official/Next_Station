@@ -175,7 +175,25 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .tk-unit{font-size:14.5px;color:var(--ink-2);margin-top:5px}
 /* who pays and with what: the chosen cards, drawn small */
 .who{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px;padding:10px 10px 10px 14px;border:1.5px solid var(--rule);border-radius:16px}
-.who-note{flex-basis:100%;margin:2px 0 0;padding:8px 10px;border-radius:10px;background:var(--warn-bg);color:var(--warn);font-size:14px;line-height:1.45}
+.who-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
+/* (i): what to know about this price; amber when there is something to check */
+.ibtn{display:inline-flex;align-items:center;gap:5px;min-height:30px;padding:0 10px 0 7px;border:0;border-radius:99px;background:var(--sunken);color:var(--ink-2);font-size:13.5px;font-weight:600}
+.ibtn .i{width:17px;height:17px}
+.ibtn.warn{background:var(--warn-bg);color:var(--warn)}
+.ibtn:active{scale:.95}
+.itot{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:4px 0 12px;padding:14px 16px;border-radius:14px;background:var(--sunken);font-weight:600}
+.itot b{font:600 30px/1 var(--display)}
+.iparts{list-style:none;margin:0 0 14px;padding:0;border:1.5px solid var(--rule);border-radius:14px}
+.iparts li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px 12px;padding:11px 14px;font-size:14.5px}
+.iparts li+li{border-top:1px solid var(--rule)}
+.iparts .mc{font-size:0;gap:0}
+.ip-r{line-height:1.45}
+.ip-p{white-space:nowrap}.ip-p b{font:600 18px/1 var(--display)}
+.inote{display:grid;grid-template-columns:22px minmax(0,1fr);gap:10px;margin:0 0 10px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--focus) 9%,var(--surface));color:var(--ink)}
+.inote>.i{width:22px;height:22px;color:color-mix(in srgb,var(--focus),var(--ink) 25%)}
+.inote.warn{background:var(--warn-bg)}.inote.warn>.i{color:var(--warn)}
+.inote b{display:block;font:600 15.5px/1.4 var(--display)}
+.inote p{margin:3px 0 0;font-size:14.5px;line-height:1.55;color:var(--ink-2)}
 .who-t{flex:1;min-width:0;display:grid;gap:7px}
 .who-t b{font:600 15.5px/1.35 var(--display)}
 .minis{display:flex;flex-wrap:wrap;gap:6px 12px}
@@ -201,7 +219,10 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 
 /* route steps, drawn like the strip map above the train doors; each system's price stands to the right */
 .strip{list-style:none;margin:0 0 6px;padding:0 0 0 4px}
-.sn{display:grid;grid-template-columns:30px minmax(0,1fr) auto;gap:0 12px}
+.sn{display:grid;grid-template-columns:30px minmax(0,1fr);gap:0 12px}
+/* the rows one fare pays for, with the fare beside them: its line runs down the whole group */
+.og{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px}
+.og>ol{list-style:none;margin:0;padding:0;min-width:0}
 .rail{position:relative;min-height:44px}
 .rail::before,.rail::after{content:"";position:absolute;left:12px;width:6px}
 .rail::before{top:0;height:15px;background:var(--up)}
@@ -218,7 +239,8 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .sn-s{display:flex;flex-direction:column;align-items:flex-start;gap:8px;margin-top:8px;font-size:14.5px;color:var(--ink)}
 .sn-s .lp{font-size:14px;line-height:1.8;padding:0 12px}
 .ride{padding:4px 14px;border-radius:10px;background:var(--sunken)}
-.sn-p{display:grid;justify-items:center;align-content:start;gap:4px;margin:2px 0 12px;padding:0 4px 0 14px;border-left:1.5px solid var(--rule);font-size:14px;color:var(--ink-2);white-space:nowrap}
+.sn-p{display:grid;justify-items:center;align-content:start;gap:4px;margin:2px 0 14px;padding:0 4px 0 14px;border-left:1.5px solid var(--rule);font-size:14px;color:var(--ink-2);white-space:nowrap}
+.sn-p small{max-width:7.5em;white-space:normal;text-align:center;font-size:12.5px;line-height:1.35}
 .sn-p .op{padding:1px 8px;border-radius:6px;background:var(--sunken);color:var(--ink);font:700 12px/1.5 var(--display);letter-spacing:.04em}
 .sn-p b{color:var(--ink);font:600 26px/1 var(--display)}
 .box{margin:0 0 12px;border:1.5px solid var(--rule);border-radius:12px;overflow:hidden}
@@ -295,29 +317,54 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .how .note{margin-top:2px}
 /* the done button stays in reach at the bottom while the dialog scrolls */
 .mfoot{position:sticky;bottom:calc(-18px - var(--safe-b));z-index:2;margin:14px -18px calc(-18px - var(--safe-b));padding:12px 18px calc(14px + var(--safe-b));background:var(--surface);border-top:1px solid var(--rule)}
-/* ways to pay: cards look like cards, the single ticket like a ticket, the MRT token like a coin;
-   one row per operator, filled with its line colour when chosen */
+/* ways to pay, by kind (stored-value cards; bought at the station): each drawn after the real thing, not a copy of
+   it, with the lines it works on; dimmed until chosen */
+.pgrp{margin:0 0 14px}
+.pg-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;margin:0 0 8px}
+.pg-h b{font:600 15px/1.4 var(--display)}
+.pg-h small{font-size:13px;color:var(--ink-2)}
 .wallet{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.pay{position:relative;display:block;aspect-ratio:1.586;color:var(--ink-2);cursor:pointer;-webkit-tap-highlight-color:transparent}
-.pay .face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:9px 12px 10px;border-radius:12px;background-color:var(--sunken);transition:background-color .2s,color .2s,scale .12s var(--ease)}
-.pay.on .face{background-color:var(--c);color:var(--on)}
-.pay:active .face{scale:.97}
-.pay:has(:focus-visible) .face{outline:3px solid var(--focus);outline-offset:2px}
-.pay .op{position:absolute;top:9px;left:12px;font:600 13px/1.3 var(--display)}
-.pay .nm{font:600 16px/1.3 var(--display);color:var(--ink)}
-.pay.on .nm{color:inherit}
-.pay .sub{font-size:12.5px;line-height:1.4}
-.pay .tick{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:22px;height:22px;border:2px solid;border-radius:50%;opacity:.7;transition:background-color .2s,border-color .2s,opacity .2s}
-.pay.on .tick{opacity:1;border-color:var(--on);background:var(--on);color:var(--c)}
+.pay{position:relative;display:grid;justify-items:center;gap:10px;padding:14px 10px 12px;border:2px solid var(--rule);border-radius:16px;background:var(--surface);cursor:pointer;-webkit-tap-highlight-color:transparent;transition:border-color .2s,background-color .2s,scale .12s var(--ease)}
+.pay.on{border-color:var(--focus);background:color-mix(in srgb,var(--focus) 7%,var(--surface))}
+.pay:active{scale:.97}
+.pay:has(:focus-visible){outline:3px solid var(--focus);outline-offset:2px}
+.pc{display:grid;justify-items:center;gap:5px;text-align:center}
+.pay .nm{font:600 15px/1.3 var(--display)}
+.use{display:flex;flex-wrap:wrap;justify-content:center;gap:4px}
+.use i{padding:0 7px;border-radius:6px;background:color-mix(in srgb,var(--c) 16%,var(--surface));color:var(--ink);font:700 11.5px/1.7 var(--display);font-style:normal;box-shadow:inset 3px 0 0 var(--c)}
+.pay .tick{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:22px;height:22px;border:2px solid var(--rule);border-radius:50%;background:var(--surface);color:#fff;transition:background-color .2s,border-color .2s}
+.pay.on .tick{border-color:var(--focus);background:var(--focus)}
 .pay .tick .i{width:14px;height:14px;stroke-width:3.2;opacity:0;scale:.4;transition:opacity .15s,scale .2s var(--ease)}
 .pay.on .tick .i{opacity:1;scale:1}
-.pay[data-kind=ticket] .face{background-image:radial-gradient(circle at 0 50%,var(--surface) 7px,#0000 7.5px),radial-gradient(circle at 100% 50%,var(--surface) 7px,#0000 7.5px)}   /* the notches */
-.pay[data-kind=coin]{width:63.05%;aspect-ratio:1;justify-self:center}   /* as tall as the card beside it */
-.pay[data-kind=coin] .face{align-items:center;justify-content:center;padding:0 8px;border-radius:50%;text-align:center}
-.pay[data-kind=coin] .face::before{content:"";position:absolute;inset:6%;border:1.5px solid;border-radius:50%;opacity:.35}   /* the rim */
-.pay[data-kind=coin] .op{position:static}
-.pay[data-kind=coin] .tick{top:4%;right:4%}   /* on the rim */
-@media (forced-colors:active){.pay .face{border:1px solid CanvasText}.pay.on .face{border-width:3px}}
+/* the pictures */
+.art{position:relative;display:block;height:78px;aspect-ratio:1.586;border-radius:8px;overflow:hidden;color:#fff;box-shadow:0 1px 2px #0002,0 4px 10px -4px #0004;filter:grayscale(.85) opacity(.55);transition:filter .25s}
+.pay.on .art{filter:none}
+.art .wm{position:absolute;font-family:var(--display);font-weight:800;letter-spacing:.02em}
+.art small{position:absolute;font:700 6.5px/1 var(--display);letter-spacing:.12em;opacity:.85}
+.art .nfc{position:absolute;width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;opacity:.9}
+/* Rabbit: upright, orange, two ears */
+.art-bts_stored{aspect-ratio:.63;border-radius:7px;background:linear-gradient(160deg,#ffb347,#f7931e 45%,#e2700a)}
+.art-bts_stored .ears{position:absolute;left:50%;top:12px;translate:-50% 0;display:flex;gap:5px}
+.art-bts_stored .ears i{width:9px;height:24px;border-radius:50%;background:#fff;box-shadow:inset 0 -6px 0 -2px #ffd2a6}
+.art-bts_stored .ears i:first-child{rotate:-14deg}.art-bts_stored .ears i:last-child{rotate:14deg}
+.art-bts_stored .wm{left:0;right:0;bottom:14px;text-align:center;font-size:13px;letter-spacing:0;text-transform:lowercase}
+.art-bts_stored .nfc{top:6px;right:5px;width:11px;height:11px}
+/* MRT card: deep blue with a purple sweep */
+.art-mrt_card{background:linear-gradient(135deg,#2a57b5,#173a86 55%,#0f2a66)}
+.art-mrt_card .band{position:absolute;inset:auto -20% -40% 30%;height:80%;border-radius:50%;background:linear-gradient(90deg,#7b3fa0,#a35bc9);opacity:.85;rotate:-14deg}
+.art-mrt_card .wm{left:10px;top:9px;font-size:18px}
+.art-mrt_card small{left:10px;top:31px}
+.art-mrt_card .nfc{right:9px;top:9px}
+/* BTS single journey ticket: white with the green band, notched */
+.art-bts_single{background:radial-gradient(circle at 0 50%,var(--surface) 5px,#0000 5.5px),radial-gradient(circle at 100% 50%,var(--surface) 5px,#0000 5.5px),linear-gradient(#fafcf5,#eef3e4);color:#3d7a12}
+.art-bts_single .band{position:absolute;left:0;right:0;bottom:0;height:24%;background:linear-gradient(90deg,#5aa61e,#8cc63f)}
+.art-bts_single .wm{left:12px;top:10px;font-size:17px;color:#2f6f12}
+.art-bts_single small{left:12px;top:31px;color:#4a7d2a}
+/* MRT token: a round dark coin with a rim */
+.art-mrt_token{aspect-ratio:1;border-radius:50%;background:radial-gradient(circle at 35% 30%,#4a4f5c,#23262e 55%,#111318)}
+.art-mrt_token .rim{position:absolute;inset:7px;border:1.5px solid #ffffff40;border-radius:50%}
+.art-mrt_token .wm{inset:0;display:grid;place-items:center;font-size:15px;color:#cfd4de;text-shadow:0 -1px 0 #000a}
+@media (forced-colors:active){.pay.on{border-width:4px}}
 .mbox .btn.primary{margin-top:18px}
 .mfoot .btn.primary{margin-top:0}
 .ios-steps{margin:12px 0;padding-left:22px;font-size:16px;line-height:1.9}
