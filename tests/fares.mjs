@@ -1,0 +1,64 @@
+// Checks the app's prices against the operators' own fare tables (data/*.jsonl, scraped from bts.co.th and
+// metro.bemplc.co.th). Exit code 1 if anything differs. No browser needed.
+// usage: node tests/fares.mjs
+import fs from 'node:fs';
+import vm from 'node:vm';
+
+const R = new URL('..', import.meta.url);
+const ctx = { window: {} }; vm.createContext(ctx);
+for (const f of ['data', 'coords', 'route', 'core']) vm.runInContext(fs.readFileSync(new URL(`app/js/${f}.js`, R), 'utf8'), ctx);
+const W = ctx.window, core = W.createCore(W.DATA, W.COORDS);
+const rows = f => fs.readFileSync(new URL(`data/${f}`, R), 'utf8').split('\n').filter(l => l.trim()).map(l => JSON.parse(l));
+
+let fails = 0, checks = 0; const bad = [];
+const ok = (cond, what) => { checks++; if (!cond) { fails++; if (bad.length < 40) bad.push(what); } };
+const price = (a, b, who, cards) => core.plan(a, b, { who, cards }).price;
+const CARD = { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false };
+const TOKEN = { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true };
+const WHO = ['adult', 'student', 'senior'];
+
+// MRT: every pair, both ways, every passenger, card and token, exactly as BEM gives it
+for (const r of rows('mrt_fares.jsonl')) for (const [a, b] of [[r.from, r.to], [r.to, r.from]]) for (const who of WHO) {
+  const c = price(a, b, who, CARD);
+  ok(c.total === r.card[who], `MRT ${a}>${b} ${who} card: app ${c.total}, BEM ${r.card[who]}`);
+  if (r.token[who] != null) { const t = price(a, b, who, TOKEN); ok(t.total === r.token[who], `MRT ${a}>${b} ${who} token: app ${t.total}, BEM ${r.token[who]}`); }
+}
+
+// BTS: a trip the site prices in full (it stays on BTS tracks) costs exactly what the site says. The site's figure
+// leaves out the other system's part when its planner sends the trip through the MRT, and the Yellow/Pink/Gold part
+// of some long trips; there the app charges each line's own fare, which is never below the site's partial figure
+// unless the app found a cheaper real route through another system.
+const B = W.DATA.bts, SITE = { single: 0, student: 1, adult: 2, senior: 3 };
+let exact = 0, summed = 0;
+for (const r of rows('bts_fares.jsonl')) {
+  const site = r.fares.map(f => f.baht), row = B[r.from + '|' + r.to];
+  if (r.from === r.to || !row || site.every(x => !x)) continue;
+  const sameAsSite = [0, 1, 2, 3].every(i => row[i] === site[i]) && !row[7];
+  for (const who of WHO) {
+    const p = price(r.from, r.to, who, CARD);
+    if (sameAsSite) ok(p.total === site[SITE[who]], `BTS ${r.from}>${r.to} ${who}: app ${p.total}, site ${site[SITE[who]]}`);
+    else ok(p.total >= site[SITE[who]] || p.parts.some(x => x.op !== 'BTS'), `BTS ${r.from}>${r.to} ${who}: app ${p.total} below the site's ${site[SITE[who]]}`);
+  }
+  const s = price(r.from, r.to, 'adult', TOKEN);
+  if (sameAsSite) ok(s.total === site[0], `BTS ${r.from}>${r.to} single: app ${s.total}, site ${site[0]}`);
+  sameAsSite ? exact++ : summed++;
+}
+
+// trips checked by hand against the operators' sites
+const cases = [
+  // MRT Kamphaeng Phet -> Lat Phrao (BEM table, 3 Jul 2026), then a walk to the Yellow Line: no BTS fare, no BTS card
+  ['BL12', 'YL01', 'adult', CARD, 22, ['MRT']],
+  ['BL12', 'YL01', 'student', CARD, 20, ['MRT']],
+  // Sukhumvit + Yellow: the site adds the two lines' fares (17 + 28)
+  ['E14', 'YL20', 'adult', CARD, 45, ['BTS']],
+  // Mo Chit -> Lat Phrao (Yellow): BTS to Ha Yaek Lat Phrao, MRT Phahon Yothin -> Lat Phrao (the site leaves the 17 out)
+  ['N24', 'YL01', 'adult', CARD, 62, ['BTS', 'MRT']],
+];
+for (const [a, b, who, cards, want, ops] of cases) {
+  const p = price(a, b, who, cards), paid = p.parts.filter(x => x.price > 0).map(x => x.op);
+  ok(p.total === want && paid.join() === ops.join(), `${a}>${b} ${who}: app ${p.total} via ${paid.join('+')}, want ${want} via ${ops.join('+')}`);
+}
+
+for (const m of bad) console.log('FAIL', m);
+console.log(`${checks} fare checks (BTS: ${exact} pairs exact, ${summed} priced by line), ${fails} failed`);
+process.exit(fails ? 1 : 0);

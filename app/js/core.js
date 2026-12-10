@@ -24,11 +24,30 @@ function createCore(D,CO,createRouter){
   // adult total, after every known one) wins; on a tie, fewer systems, then the order of D.interchanges.
   function fare(aId,bId,who){
     const a=ST[aId],b=ST[bId]; who=who||'adult';
-    if(a.op===b.op){const f=opFare(a.op,aId,bId);return f?{kind:'direct',total:f,legs:[{op:a.op,from:aId,to:bId,f}]}:{kind:'missing'};}
     let best=null;
     const rank=t=>t[who]!=null?[0,t[who]]:[1,t.adult];
+    const less=(k,j)=>k[0]<j[0]||(k[0]===j[0]&&k[1]<j[1]);
     const consider=(legs,via,viaIds)=>{let t=legs[0].f;for(let i=1;i<legs.length;i++)t=sum(t,legs[i].f);
-      const k=rank(t);if(!best||k[0]<best.k[0]||(k[0]===best.k[0]&&k[1]<best.k[1]))best={k,r:{kind:'cross',total:t,legs,via,viaIds}};};
+      const k=rank(t);if(!best||less(k,best.k))best={k,r:{kind:'cross',total:t,legs,via,viaIds}};};
+    const same=a.op===b.op;
+    if(same){   // within one operator: its own fare, as the operator gives it
+      const f=opFare(a.op,aId,bId), direct=f?{kind:'direct',total:f,legs:[{op:a.op,from:aId,to:bId,f}]}:null;
+      if(direct&&!f.est)return direct;
+      // a fare the app had to work out (the site's own left a part out): the operator's planner may send the trip out
+      // through another system and back, e.g. Mo Chit -> Lat Phrao (Yellow) by BTS to Ha Yaek Lat Phrao, MRT Phahon
+      // Yothin -> Lat Phrao, then the Yellow Line; the cheaper of the two counts, the operator's own on a tie
+      for(const[x1,y1,l1]of XI){
+        const m=ST[y1].op; if(ST[x1].op!==a.op||m===a.op)continue;
+        const f1=opFare(a.op,aId,x1); if(!f1)continue;
+        for(const[x2,y2,l2]of XI){
+          if(ST[x2].op!==m||ST[y2].op!==b.op)continue;
+          const f2=opFare(m,y1,x2), f3=opFare(b.op,y2,bId); if(!f2||!f3)continue;
+          consider([{op:a.op,from:aId,to:x1,f:f1},{op:m,from:y1,to:x2,f:f2},{op:b.op,from:y2,to:bId,f:f3}],[l1,l2],[x1,y1,x2,y2]);
+        }
+      }
+      if(direct&&(!best||!less(best.k,rank(direct.total))))return direct;
+      return best?best.r:{kind:'missing'};
+    }
     for(const[x,y,l]of XI){
       if(ST[x].op!==a.op||ST[y].op!==b.op)continue;
       const f1=opFare(a.op,aId,x), f2=opFare(b.op,y,bId); if(!f1||!f2)continue;
@@ -79,6 +98,7 @@ function createCore(D,CO,createRouter){
     (r.legs||[]).filter(l=>l.from!==l.to).forEach(l=>{
       let o=optionsFor(l.op,l.f,pref); const fallback=!o.length;
       if(fallback)o=optionsFor(l.op,l.f,{who:pref.who,cards:ANY});
+      if(fallback&&!o.length)o=optionsFor(l.op,l.f,{who:'adult',cards:ANY});   // no token for them (students on MRT): the adult one
       if(!o.length){missing.push(l.op);return;}
       const b=o.reduce((x,y)=>y[1]<x[1]?y:x); parts.push({op:l.op,from:l.from,to:l.to,card:b[0],price:b[1],fallback});
     });

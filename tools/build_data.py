@@ -18,23 +18,28 @@ for l in json.load(open(os.path.join(D,'bts_stations.json'),encoding='utf8')):
         if l['id'] not in st['lines']: st['lines'].append(l['id'])
 for s in json.load(open(os.path.join(D,'mrt_stations.json'),encoding='utf8')):
     stations[s['code']]={'id':s['code'],'th':s['name'],'en':'','lines':[s['code'][:2]],'op':'MRT'}
-bts={}
+bts={}; unpriced=0
 for r in rows('bts_fares.jsonl'):
     d={x['en']:x['baht'] for x in r['fares']}
+    # the site answers 0 baht for trips its planner sends through the MRT (e.g. N9 -> YL05 goes Ha Yaek Lat Phrao ->
+    # MRT Phahon Yothin -> Lat Phrao -> Yellow Line): it does not price the MRT part. That is "no BTS fare", not free.
+    if r['from']!=r['to'] and all(x['baht']==0 for x in r['fares']): unpriced+=1; continue
     bts[r['from']+'|'+r['to']]=[d['Single Journey Card'],d['Stored-Value Pass For Student'],d['Stored-Value Pass For Adult'],d['Stored-Value Pass For Senior'],r['mins'],r['stops'],r['transfers']]
 # BTS trips between its separately priced lines (Sukhumvit + Silom, Gold, Yellow, Pink) cost the sum of each line's fare,
 # changing at the lines' interchanges: the site's own fares for routes through Samrong and Krung Thon Buri are exactly
 # these sums. Where the site's fare is missing, or below the cheapest such sum, the app uses that sum instead and marks the
-# row as computed (index 7 = 1). The site's planner treats Lat Phrao (YL01) <-> Ha Yaek Lat Phrao (N9) as a free walk and
-# then drops the Yellow Line part of the fare (e.g. YL12 -> N8 17 baht, PK14 -> YL01 0 baht). Its stop counts and minutes
-# are kept for corrected rows; filled rows add up the legs.
+# row as computed (index 7 = 1). The site's planner sends some trips through the MRT (Ha Yaek Lat Phrao N9 <-> Phahon Yothin
+# BL14 ... Lat Phrao BL15 <-> Lat Phrao YL01) and then leaves the MRT and often the Yellow Line part out of its fare
+# (e.g. YL12 -> N8 17 baht, PK14 -> YL01 0 baht). N9 and YL01 are about 1.5 km apart, not an interchange, so only the
+# BTS's own links count here; trips through the MRT are priced by the app (app/js/core.js), the MRT part at MRT fares.
+# Its stop counts and minutes are kept for corrected rows; filled rows add up the legs.
 def fix_bts():
     G={'1':'main','2':'main','3':'gold','4':'yellow','5':'pink'}; grp={}
     for l in json.load(open(os.path.join(D,'bts_stations.json'),encoding='utf8')):
         for s in l['stations']: grp.setdefault(s['key'],G[l['id']])
     def fa(a,b): return [0]*7 if a==b else (bts.get(a+'|'+b) or bts.get(b+'|'+a))
     links={}
-    for g1,g2,p,q in [('main','yellow','E15','YL23'),('main','yellow','N9','YL01'),('main','pink','N17','PK16'),('main','gold','S7','G1')]:
+    for g1,g2,p,q in [('main','yellow','E15','YL23'),('main','pink','N17','PK16'),('main','gold','S7','G1')]:
         links.setdefault((g1,g2),[]).append((p,q)); links.setdefault((g2,g1),[]).append((q,p))
     def chains(a,b):
         A,B=grp[a],grp[b]
@@ -60,7 +65,7 @@ def fix_bts():
             if not (bts.get(a+'|'+b) or bts.get(b+'|'+a)):
                 rides=[l for l in legs if l[5]]
                 bts[a+'|'+b]=price+[sum(l[4] for l in legs),sum(l[5] for l in legs),sum(l[6] for l in rides)+max(0,len(rides)-1),1]; filled+=1
-    print('bts: corrected',fixed,'rows priced below their lines\' sum, filled',filled,'missing pairs')
+    print('bts: dropped',unpriced,'site rows of 0 baht (routed through the MRT), corrected',fixed,'rows priced below their lines\' sum, filled',filled,'missing pairs')
 fix_bts()
 mrt={}
 for r in rows('mrt_fares.jsonl'):

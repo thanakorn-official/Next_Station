@@ -399,13 +399,19 @@ impl Net {
     /// then the order of the interchanges in the data.
     pub fn fare(&self, a: &str, b: &str, who: &str) -> FareResult {
         let (Some(sa), Some(sb)) = (self.station(a), self.station(b)) else { return FareResult::missing() };
-        if sa.op == sb.op {
-            return match self.op_fare(&sa.op, a, b) {
-                Some(f) => FareResult { kind: "direct".into(), total: Some(f.clone()), legs: vec![FareLeg { op: sa.op.clone(), from: a.into(), to: b.into(), f }], via: None, via_ids: None },
-                None => FareResult::missing(),
-            };
-        }
         let who = if who.is_empty() { "adult" } else { who };
+        // within one operator: its own fare, as the operator gives it
+        let direct = if sa.op == sb.op {
+            match self.op_fare(&sa.op, a, b) {
+                Some(f) if !f.est => {
+                    return FareResult { kind: "direct".into(), total: Some(f.clone()), legs: vec![FareLeg { op: sa.op.clone(), from: a.into(), to: b.into(), f }], via: None, via_ids: None }
+                }
+                Some(f) => Some(FareResult { kind: "direct".into(), total: Some(f.clone()), legs: vec![FareLeg { op: sa.op.clone(), from: a.into(), to: b.into(), f }], via: None, via_ids: None }),
+                None => None,
+            }
+        } else {
+            None
+        };
         let op_of = |id: &str| self.station(id).map_or("", |s| s.op.as_str());
         let leg = |op: &str, from: &str, to: &str, f: Fare| FareLeg { op: op.into(), from: from.into(), to: to.into(), f };
         let mut best: Option<((u8, i32), FareResult)> = None;
@@ -417,15 +423,17 @@ impl Net {
             }
         };
         for (x, y, l) in &self.xi {
-            if op_of(x) != sa.op || op_of(y) != sb.op {
+            if sa.op == sb.op || op_of(x) != sa.op || op_of(y) != sb.op {
                 continue;
             }
             let (Some(f1), Some(f2)) = (self.op_fare(&sa.op, a, x), self.op_fare(&sb.op, y, b)) else { continue };
             consider(vec![leg(&sa.op, a, x, f1), leg(&sb.op, y, b, f2)], vec![l.clone()], vec![x.clone(), y.clone()]);
         }
         for (x1, y1, l1) in &self.xi {
+            // between operators: through one other system in the middle. Within one operator whose fare the app had
+            // to work out (the site's own left a part out): out through another system and back may be cheaper
             let m = op_of(y1);
-            if op_of(x1) != sa.op || m == sb.op {
+            if op_of(x1) != sa.op || m == sb.op || m == sa.op {
                 continue;
             }
             let Some(f1) = self.op_fare(&sa.op, a, x1) else { continue };
@@ -439,6 +447,13 @@ impl Net {
                     vec![l1.clone(), l2.clone()],
                     vec![x1.clone(), y1.clone(), x2.clone(), y2.clone()],
                 );
+            }
+        }
+        if let Some(d) = direct {
+            // the operator's own fare on a tie
+            let dk = Self::rank(d.total.as_ref().unwrap(), who);
+            if best.as_ref().map_or(true, |(bk, _)| !(*bk < dk)) {
+                return d;
             }
         }
         best.map_or_else(FareResult::missing, |(_, r)| r)
@@ -591,6 +606,11 @@ impl Net {
             if fallback {
                 let any = Pref { who: pref.who.clone(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true } };
                 o = Self::options(&l.op, &l.f, &any);
+                if o.is_empty() {
+                    // no token for them (students on MRT): the adult one
+                    let adult = Pref { who: "adult".into(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true } };
+                    o = Self::options(&l.op, &l.f, &adult);
+                }
             }
             let Some(&first) = o.first() else { missing.push(l.op.clone()); continue };
             let best = o.iter().skip(1).fold(first, |x, &y| if y.1 < x.1 { y } else { x });

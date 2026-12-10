@@ -273,7 +273,7 @@ function stripHtml(rt,pf){
     const prev=L[i-1], next=L[i+1];
     if(l.walk){
       const t=!prev?`เดินจาก <b>${ST[l.from].th}</b> ${code(l.from)} ตามทางเชื่อม`:!next?`เดินไป <b>${ST[l.to].th}</b> ${code(l.to)} ตามทางเชื่อม`:'เดินเปลี่ยนสาย ตามทางเชื่อม';
-      out.push(`<li class="sn wk" style="--up:${prev?WALK:'transparent'};--dn:${next?WALK:'transparent'}"><span class="rail"></span><div class="sn-b"><div class="sn-s">${t}</div></div></li>`);return;}
+      out.push(`<li class="sn wk" style="--up:${prev?WALK:'transparent'};--dn:${next?WALK:'transparent'}"><span class="rail"></span><div class="sn-b"><div class="sn-w">${t}</div></div></li>`);return;}
     const c=PAL[l.line].ring, ride=`<div class="sn-s">${linePill(l.line)}<span class="ride">นั่ง ${l.stops.length-1} สถานี</span></div>`, tag=tagFor(opOf(l.line));
     if(!prev||prev.walk) out.push(row(prev?WALK:'transparent',c,c,'',`<div class="sn-t">ขึ้นที่ <b>${ST[l.from].th}</b> ${code(l.from)}</div>${ride}`,tag));
     else out.push(row(PAL[prev.line].ring,c,'var(--ink)','xf',`<div class="sn-t">เปลี่ยนสายที่ <b>${ST[l.from].th}</b> ${code(l.from)}</div>${ride}`,tag));
@@ -311,7 +311,7 @@ function renderSheet(fresh){
   const notes=[];
   if(missing) notes.push('ยังไม่มีข้อมูลราคาของคู่สถานีนี้ ข้อมูลยังเก็บไม่ครบ');
   else if(!walkOnly){
-    const fb=[...new Set(pf.parts.filter(x=>x.fallback).map(x=>x.op))];
+    const fb=[...new Set(pf.parts.filter(x=>x.fallback&&x.price>0).map(x=>x.op))];
     if(fb.length) notes.push(`ไม่ได้เลือกบัตรที่ใช้กับ ${fb.join(' และ ')} ไว้ จึงคิดราคา${fb.map(o=>o==='MRT'?'เหรียญ MRT':'ตั๋วเที่ยวเดียว BTS').join(' และ ')}`);
     if(price==null) notes.push(`บัตรที่เลือกไว้ใช้กับ ${[...new Set(pf.missing)].join(' และ ')} ไม่ได้ กด “เปลี่ยนบัตร” เพื่อเลือกบัตรที่มี`);
     if(r.kind==='cross'&&pf.parts.length>1) notes.push(`ราคานี้คือ ${[...new Set(pf.parts.map(x=>x.op))].join(' กับ ')} รวมกัน (เปลี่ยนระบบที่ ${r.via.join(' และ ')}) ไม่ใช่ราคาประกาศของผู้ให้บริการ`);
@@ -323,7 +323,7 @@ function renderSheet(fresh){
     `<div class="tk-stop"><span class="mk b"></span><span class="tk-name">${B.th} ${code(B.id)}</span></div></div>`+
     `<div class="tk-fare" aria-label="${price!=null?`ค่าโดยสาร ${price} บาท`:'ยังไม่มีราคา'}"><div class="fare-n">${price!=null?price:'—'}</div><div class="tk-unit">บาท</div></div></div>`;
   // who pays, and the cards they pay with, each drawn as a small card; then a way to change them
-  const usedIds=missing||walkOnly?[]:[...new Set(pf.parts.map(x=>x.card))];
+  const usedIds=missing||walkOnly?[]:[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.card))];   // a 0 baht part is a walk: no card
   const pay=walkOnly?'':`<div class="who"><div class="who-t"><b>ราคา${who()[1]}</b><span class="minis">${usedIds.length?usedIds.map(miniCard).join(''):missing?'':'<span class="nomini">ยังไม่มีบัตรที่ใช้ได้</span>'}</span></div>`+
     `<button class="fare-c" id="prefl">${ICON.card}เปลี่ยนบัตร</button>${notes.map(n=>`<p class="who-note">${n}</p>`).join('')}</div>`;
   const more=`<button class="btn more" id="more" aria-expanded="${expanded}" aria-controls="sbody">${ICON.map}${expanded?'ซ่อนวิธีเดินทาง':'ดูวิธีเดินทาง'}${ICON.chev}</button>`;

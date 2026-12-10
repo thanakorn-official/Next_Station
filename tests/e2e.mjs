@@ -147,8 +147,10 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok(parts.length === 4 && parts[0] + parts[1] + parts[2] === parts[3] && String(parts[3]) === await text(p, '.fare-n') && /BRT.*BTS.*MRT/.test(strip),
     'BRT -> BTS -> MRT trip prices each system and adds them up', JSON.stringify(parts));
   ok((await text(p, '#sbody')).includes('BRT กับ BTS กับ MRT'), 'a three-system fare names the systems it adds');
-  ok(await fare('YL12', 'N8', 'adult', mine) === '62' && (await text(p, '#sbody')).includes('แอปคำนวณเอง'),
+  ok(await fare('N24', 'YL17', 'adult', mine) === '105' && (await text(p, '#sbody')).includes('แอปคำนวณเอง'),
     'a BTS fare the site underpriced is the lines summed, and says so', await text(p, '.fare-n'));
+  ok(await fare('YL12', 'N8', 'adult', mine) === '65' && /MRT/.test(await text(p, '#sbody')),
+    'Yellow -> Mo Chit goes through the MRT at Lat Phrao (no BTS track joins them)', await text(p, '.fare-n'));
   ok(await fare('N8', 'E4', 'adult', mine) && !(await text(p, '#sbody')).includes('แอปคำนวณเอง'), 'a fare from the BTS site carries no computed note');
   await fare('N17', 'PK16', 'adult', mine);
   ok((await text(p, '#sbody')).includes('ทางเดินเชื่อม'), 'Wat Phra Sri Mahathat on two BTS lines is a walk, not a ride', await text(p, '#sbody'));
