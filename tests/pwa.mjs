@@ -18,6 +18,7 @@ try {
   const cached = await p.evaluate(async () => { const ks = await caches.keys(); const c = await caches.open(ks[0]); return { k: ks, n: (await c.keys()).length }; });
   ok(cached.n >= 26, `service worker active, cache ${cached.k.join(',')} has ${cached.n} files`);
   ok(!(await p.isVisible('#install')), 'Android: no install offer before the browser allows it');
+  await p.click('#menubtn'); await p.waitForTimeout(400);   // the install button lives in the menu
   // the browser's install event -> the offer appears -> tapping it calls prompt()
   await p.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); dispatchEvent(e); });
   ok(await p.isVisible('#install'), 'Android: install offer shown after beforeinstallprompt');
@@ -35,18 +36,36 @@ try {
   ok(errs.length === 0, 'no page errors', JSON.stringify(errs));
   await ctx.close();
 
+  /* ---------- auto update: a new build is found at launch, the app says so, updates, and opens again ---------- */
+  {
+    let build = '';
+    const us = await startServer(0, '127.0.0.1', { swExtra: () => build });
+    const uc = await b.newContext({ ...devices['Pixel 7'] }); const up = await uc.newPage();
+    await up.goto(us.url); await up.evaluate(() => navigator.serviceWorker.ready); await up.reload(); await up.waitForFunction(() => navigator.serviceWorker.controller);
+    await up.waitForTimeout(500);
+    ok(!(await up.isVisible('#upd')), 'update: nothing to do when the app is the latest build');
+    build = '\n// next build';   // a new version goes live
+    const reloaded = up.waitForEvent('load', { timeout: 20000 }).catch(() => null);
+    await up.reload();
+    const shown = await up.waitForSelector('#upd', { timeout: 8000 }).then(() => true, () => false);
+    ok(shown, 'update: at launch the app finds the new build and shows "กำลังอัปเดตแอป"');
+    await reloaded; await up.waitForLoadState('load'); await up.waitForTimeout(1500);
+    const after = await up.evaluate(async () => { const r = await navigator.serviceWorker.getRegistration(); const t = await (await fetch('sw.js', { cache: 'no-store' })).text(); return { upd: !!document.querySelector('#upd'), active: !!(r && r.active), latest: t.includes('next build') }; });
+    ok(after.active && !after.upd, 'update: the app opens again on the new build', JSON.stringify(after));
+    await uc.close(); await us.close();
+  }
+
   /* ---------- iPhone ---------- */
   const ic = await b.newContext({ ...devices['iPhone 15'] }); const ip = await ic.newPage(); await ip.goto(URL0); await ip.waitForTimeout(500);
-  ok(await ip.isVisible('#install'), 'iOS: install offer shown under the steps');
+  await ip.click('#menubtn'); await ip.waitForTimeout(400);
+  ok(await ip.isVisible('#install'), 'iOS: install button in the menu');
   await ip.click('#install'); await ip.waitForTimeout(250);
   const txt = (await ip.innerText('#mbox')).replace(/\s+/g, ' ');
   ok(txt.includes('เพิ่มไปยังหน้าจอโฮม'), 'iOS: instructions', txt.slice(0, 80));
   const head = await ip.evaluate(() => ({ t: document.querySelector('link[rel=apple-touch-icon]')?.href, c: document.querySelector('meta[name=apple-mobile-web-app-capable]')?.content }));
   ok(head.t && head.c === 'yes', 'iOS: home-screen icon and full-screen tags present');
-  await ip.click('#inever'); await ip.waitForTimeout(150);
-  ok(!(await ip.isVisible('#install')), 'iOS: "don\'t show again" hides the offer');
-  await ip.reload(); await ip.waitForTimeout(400);
-  ok(!(await ip.isVisible('#install')), 'iOS: and it stays hidden after a reload');
+  await ip.click('#idone'); await ip.waitForTimeout(250);
+  ok(!(await ip.isVisible('#mbox')), 'iOS: the instructions close');
   await ic.close();
 } finally { await b.close(); await srv.close(); }
 console.log(fails ? `\n${fails} FAILED` : '\nall passed');

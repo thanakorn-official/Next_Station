@@ -71,12 +71,16 @@ function createCore(D,CO,createRouter){
     else if(op==='SRT'||op==='ARL'){if(f[w]!=null)o.push([op==='SRT'?'srt_fare':'arl_fare',f[w]]);}
     return o;
   }
-  // price for the user's own cards: each operator leg uses the cheapest ticket the user holds
+  // price for the user's own cards: each operator leg uses the cheapest ticket the user holds. If none of their
+  // cards works on BTS or MRT, they buy a single ticket (BTS) or a token (MRT) at the station, which anyone can.
+  const ANY={bts_stored:false,bts_single:true,mrt_card:false,mrt_token:true};
   function priceFor(r,pref){
     const parts=[],missing=[];
     (r.legs||[]).filter(l=>l.from!==l.to).forEach(l=>{
-      const o=optionsFor(l.op,l.f,pref); if(!o.length){missing.push(l.op);return;}
-      const b=o.reduce((x,y)=>y[1]<x[1]?y:x); parts.push({op:l.op,from:l.from,to:l.to,card:b[0],price:b[1]});
+      let o=optionsFor(l.op,l.f,pref); const fallback=!o.length;
+      if(fallback)o=optionsFor(l.op,l.f,{who:pref.who,cards:ANY});
+      if(!o.length){missing.push(l.op);return;}
+      const b=o.reduce((x,y)=>y[1]<x[1]?y:x); parts.push({op:l.op,from:l.from,to:l.to,card:b[0],price:b[1],fallback});
     });
     return{parts,missing,total:missing.length?null:parts.reduce((s,p)=>s+p.price,0)};
   }

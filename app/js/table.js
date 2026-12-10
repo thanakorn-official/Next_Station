@@ -90,4 +90,4 @@ $('#src').textContent=`${sourceNote(D)} ทั้งสองเว็บไม�
 paintSeg();
 {const q=(new URLSearchParams(location.search).get('from')||'').toUpperCase(); if(ST[q]){origin=ST[q];oq.value=label(origin);}}
 renderTable(); ready=true;
-if('serviceWorker' in navigator && location.protocol.startsWith('http') && !(window.__TAURI__&&window.__TAURI__.core)) navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator && location.protocol.startsWith('http') && !(window.__TAURI__&&window.__TAURI__.core)) navigator.serviceWorker.register('sw.js').then(r=>UI.swReload(r)).catch(()=>{});

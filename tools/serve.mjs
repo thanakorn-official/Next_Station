@@ -4,12 +4,14 @@ import http from 'node:http'; import fs from 'node:fs'; import path from 'node:p
 const ROOT = fileURLToPath(new URL('../app/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.webmanifest': 'application/manifest+json',
   '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg', '.webp': 'image/webp', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.txt': 'text/plain; charset=utf-8' };
-export function startServer(port = 0, host = '127.0.0.1') {
+// opts.swExtra (tests): a function whose text is added to sw.js, to stand in for a new build going live
+export function startServer(port = 0, host = '127.0.0.1', opts = {}) {
   const srv = http.createServer((req, res) => {
     const rel = decodeURIComponent(new URL(req.url, 'http://x').pathname).replace(/^\/+/, '') || 'index.html';
     const file = path.join(ROOT, rel);
     if (!file.startsWith(ROOT) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) { res.writeHead(404); res.end('not found'); return; }
     res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    if (opts.swExtra && rel === 'sw.js') { res.end(fs.readFileSync(file, 'utf8') + opts.swExtra()); return; }
     fs.createReadStream(file).pipe(res);
   });
   return new Promise(ok => srv.listen(port, host, () => ok({ url: `http://${host}:${srv.address().port}/`, close: () => new Promise(r => srv.close(r)) })));
