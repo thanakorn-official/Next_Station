@@ -61,7 +61,7 @@ function renderTable(){
   const out=$('#tres'), cnt=$('#tcount');
   if(!origin){cnt.textContent='';out.innerHTML=`<div class="start">${ICON.table}<p>เลือกสถานีต้นทางด้านบน แล้วตารางจะแสดงราคาไปทุกสถานี</p></div>`;return;}
   const q=norm($('#tf').value), L=lf.value, rows=[];
-  D.stations.forEach(s=>{if(s.id!==origin.id&&(!L||s.lines.includes(L))&&match(s,q))rows.push([s,CORE.fare(origin.id,s.id)]);});
+  D.stations.forEach(s=>{if(s.id!==origin.id&&(!L||s.lines.includes(L))&&match(s,q))rows.push([s,CORE.fare(origin.id,s.id,type)]);});   // between systems: the way cheapest for this passenger
   const val=r=>r.total&&r.total[type]!=null?r.total[type]:null, mins=r=>r.total&&r.total.mins!=null?r.total.mins:1e9;
   rows.sort((x,y)=>(val(x[1])??1e9)-(val(y[1])??1e9)||mins(x[1])-mins(y[1]));
   const T=TYPES.find(t=>t[0]===type);
@@ -69,8 +69,11 @@ function renderTable(){
   if(!rows.length){out.innerHTML=`<p class="empty">ไม่พบปลายทางที่ตรงกับ “${esc($('#tf').value)}”</p>`;return;}
   out.innerHTML=`<table><caption class="sr">ค่าโดยสาร${T[2]}จาก${origin.th}</caption><thead><tr><th scope="col">ปลายทาง</th><th scope="col">บาท</th><th scope="col">นาที</th></tr></thead><tbody>`+
     rows.map(([s,r])=>{
-      const v=val(r), walk=r.kind==='cross'&&r.legs.every(l=>l.from===l.to);   // joined by a walkway, e.g. Mo Chit <-> Chatuchak Park
-      const dest=`<th scope="row"><span class="dest">${code(s.id)}<a href="index.html?from=${origin.id}&amp;to=${s.id}">${s.th}</a>${r.kind==='cross'&&!walk?'<span class="tag">รวม 2 ระบบ</span>':''}</span></th>`;
+      const v=val(r), walk=(r.kind==='cross'&&r.legs.every(l=>l.from===l.to))   // joined by a walkway, e.g. Mo Chit <-> Chatuchak Park
+        ||(r.kind==='direct'&&r.total.adult===0&&r.total.stops===0);           // or a walk the BTS fare calls free
+      const n=r.kind==='cross'?new Set(r.legs.filter(l=>l.from!==l.to).map(l=>l.op)).size:1;   // systems actually ridden
+      const tag=n>1?`<span class="tag">รวม ${n} ระบบ</span>`:r.total&&r.total.est&&!walk?'<span class="tag">ราคาคำนวณ</span>':'';
+      const dest=`<th scope="row"><span class="dest">${code(s.id)}<a href="index.html?from=${origin.id}&amp;to=${s.id}">${s.th}</a>${tag}</span></th>`;
       if(r.kind==='missing')return`<tr>${dest}<td class="na" colspan="2">ยังไม่มีข้อมูล</td></tr>`;
       if(walk)return`<tr>${dest}<td class="na" colspan="2">เดินถึงกัน</td></tr>`;
       return`<tr>${dest}${v==null?'<td class="na">ไม่มี</td>':`<td>${v}</td>`}<td class="min">${r.total.mins??'—'}</td></tr>`;
@@ -83,7 +86,7 @@ theme.on(d=>{PAL=linePalette(LN,d);if(ready){renderTable();if(!ol.hidden)listFil
 theme.button($('#themebtn'));
 theme.apply();
 $('#back').innerHTML=`${ICON.back}<span>แผนที่</span>`;
-$('#src').textContent=`${sourceNote(D)} ทั้งสองเว็บไม่ได้แยกราคา Rabbit หรือ EMV ราคา “เติมเงิน” ของ BTS และ “บัตรโดยสาร” ของ MRT คือราคาบัตร BTS ไม่มีราคาเด็กบนหน้าเว็บ ราคาที่ติดป้าย “รวม 2 ระบบ” คือค่าโดยสาร BTS กับ MRT บวกกันที่สถานีเชื่อมต่อที่ถูกที่สุด ไม่ใช่ราคาที่ผู้ให้บริการประกาศ`;
+$('#src').textContent=`${sourceNote(D)} ทั้งสองเว็บไม่ได้แยกราคา Rabbit หรือ EMV ราคา “เติมเงิน” ของ BTS และ “บัตรโดยสาร” ของ MRT คือราคาบัตร BTS ไม่มีราคาเด็กบนหน้าเว็บ ${UI.otherNote} ราคาที่ติดป้าย “รวม 2 ระบบ” หรือ “รวม 3 ระบบ” คือค่าโดยสารของแต่ละระบบบวกกัน เปลี่ยนระบบที่สถานีเชื่อมต่อที่ถูกที่สุดสำหรับผู้โดยสารประเภทที่เลือก ไม่ใช่ราคาที่ผู้ให้บริการประกาศ ราคาที่ติดป้าย “ราคาคำนวณ” คือราคา BTS ที่แอปบวกจากราคาของแต่ละสายเอง เพราะเว็บ BTS ไม่มีราคาคู่นั้น หรือให้ราคาที่ไม่ได้รวมค่าสายสีเหลือง`;
 paintSeg();
 {const q=(new URLSearchParams(location.search).get('from')||'').toUpperCase(); if(ST[q]){origin=ST[q];oq.value=label(origin);}}
 renderTable(); ready=true;

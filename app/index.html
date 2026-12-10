@@ -12,8 +12,8 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Next Station">
-<meta name="description" content="แตะสถานีบนแผนที่ ดูค่าโดยสาร BTS และ MRT ทุกสาย ตามบัตรที่ถือ ใช้ได้ออฟไลน์">
-<title>Next Station · ค่ารถไฟฟ้า BTS + MRT</title>
+<meta name="description" content="แตะสถานีบนแผนที่ ดูค่าโดยสาร BTS, MRT, สายสีแดง, แอร์พอร์ต เรล ลิงก์ และ BRT ตามบัตรที่ถือ ใช้ได้ออฟไลน์">
+<title>Next Station</title>
 <script>/* pick the theme before the first paint so dark mode never flashes white */
 (function(){var t='auto';try{t=localStorage.getItem('theme')||'auto'}catch(e){}
 var d=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
@@ -23,21 +23,21 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#10182b
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<h1 class="sr">Next Station ค่าโดยสารรถไฟฟ้า BTS และ MRT</h1>
-<div id="vp"><div id="world"><img id="base" alt="แผนที่รถไฟฟ้า BTS และ MRT" draggable="false"><div id="tiles"></div><svg id="rsvg" width="1932" height="1932" viewBox="0 0 1932 1932" aria-hidden="true"></svg></div></div>
+<h1 class="sr">Next Station ค่าโดยสารรถไฟฟ้ากรุงเทพ</h1>
+<div id="vp"><div id="world"><img id="base" alt="แผนที่รถไฟฟ้ากรุงเทพ BTS, MRT, สายสีแดง, แอร์พอร์ต เรล ลิงก์ และ BRT" draggable="false"><div id="tiles"></div><svg id="rsvg" width="1932" height="1932" viewBox="0 0 1932 1932" aria-hidden="true"></svg></div></div>
 <div id="mapmsg" role="status" hidden><span class="spin" aria-hidden="true"></span><span id="mapmsgt"></span><button class="btn sm" id="mapretry" hidden>ลองอีกครั้ง</button></div>
 
 <div id="top">
   <div class="card" id="bar"></div>
   <div class="chips">
     <button class="chip" id="prefbtn"></button>
-    <button class="chip" id="themebtn"></button>
+    <label class="theme-toggle" id="themebtn"></label>
   </div>
 </div>
 
 <div id="ctl"><button id="zi" aria-label="ซูมเข้า"></button><button id="zo" aria-label="ซูมออก"></button><button id="fit"></button></div>
 
-<div id="sheet" role="region" aria-label="ค่าโดยสาร"><button id="grab" aria-label="ขยายหรือย่อรายละเอียด" aria-controls="sbody"><i></i></button><div id="sbody"></div></div>
+<div id="sheet" role="region" aria-label="ค่าโดยสาร"><button id="fold" aria-controls="sbody"></button><button id="grab" aria-label="ขยายหรือย่อรายละเอียด" aria-controls="sbody"><i></i></button><div id="sbody"></div></div>
 
 <div id="search" role="dialog" aria-modal="true" aria-label="ค้นหาสถานี">
   <div id="sh"><button id="sx" aria-label="ปิด"></button><input id="sq" type="search" enterkeyhint="go" autocomplete="off" aria-describedby="slabel" placeholder="พิมพ์ชื่อสถานี หรือรหัส เช่น สยาม, N8"></div>

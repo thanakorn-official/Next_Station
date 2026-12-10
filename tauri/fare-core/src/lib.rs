@@ -1,8 +1,8 @@
-//! BTS + MRT fare lookup, route finding and card pricing.
+//! Fare lookup (BTS, MRT, SRT Red, Airport Rail Link, BRT), route finding and card pricing.
 //!
 //! Rust port of `app/core.js` + `app/route.js`. `tests/parity.rs` checks that this crate gives the
 //! same answer as the JavaScript reference on every ordered station pair, and
-//! `tests/data_consistency.rs` checks the route graph against the stop counts scraped from BTS / BEM.
+//! `tests/data_consistency.rs` checks the route graph against the stop counts in the fare data.
 
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
@@ -30,14 +30,24 @@ pub struct Station {
 #[derive(Debug, Deserialize)]
 pub struct Data {
     pub stations: Vec<Station>,
-    /// "A|B" -> [single, student, adult, senior, mins, stops, transfers]
+    /// "A|B" -> [single, student, adult, senior, mins, stops, transfers, computed by the app (1, optional)]
     pub bts: HashMap<String, Vec<Option<i32>>>,
     /// "A|B" -> [card adult, student, senior, child, token adult, student, senior, child, mins, stops]
     pub mrt: HashMap<String, Vec<Option<i32>>>,
-    /// [BTS station, MRT station, label]
+    /// SRT Red, Airport Rail Link, BRT: "A|B" -> [adult, student, senior, child, single, stops]
+    #[serde(default)]
+    pub srt: HashMap<String, Vec<Option<i32>>>,
+    #[serde(default)]
+    pub arl: HashMap<String, Vec<Option<i32>>>,
+    #[serde(default)]
+    pub brt: HashMap<String, Vec<Option<i32>>>,
+    /// walking interchanges between two systems: [station, station, label]
     pub interchanges: Vec<(String, String, String)>,
     /// station -> position as a fraction of the map size
     pub coords: HashMap<String, (f64, f64)>,
+    /// "A|B" -> points of the map's track between neighbouring stations A and B, A to B (map units; tools/track.py)
+    #[serde(default)]
+    pub track: HashMap<String, Vec<[f64; 2]>>,
 }
 
 // ---------------------------------------------------------------- output types (same JSON shape as core.js)
@@ -74,15 +84,20 @@ pub struct Fare {
     pub mins: Option<i32>,
     pub stops: Option<i32>,
     pub transfers: Option<i32>,
+    /// the app summed the lines' fares because the BTS site's fare was missing or too low (build_data.py fix_bts)
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub est: bool,
 }
 
 impl Fare {
+    /// price for a passenger: "adult", "student", "senior", "child" or "single" (a single journey)
     pub fn get(&self, who: &str) -> Option<i32> {
         match who {
             "adult" => self.adult,
             "student" => self.student,
             "senior" => self.senior,
             "child" => self.child,
+            "single" => self.single,
             _ => None,
         }
     }
@@ -98,16 +113,18 @@ pub struct FareLeg {
 
 #[derive(Debug, Clone, Serialize)]
 pub struct FareResult {
-    /// "direct", "cross" (BTS <-> MRT, summed at an interchange) or "missing"
+    /// "direct", "cross" (two or three systems, each fare summed, changing at interchanges) or "missing"
     pub kind: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub total: Option<Fare>,
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub legs: Vec<FareLeg>,
+    /// labels of the interchanges used, in travel order
     #[serde(skip_serializing_if = "Option::is_none")]
-    pub via: Option<String>,
+    pub via: Option<Vec<String>>,
+    /// the stations of each interchange used, in travel order (leave, arrive, leave, arrive)
     #[serde(rename = "viaIds", skip_serializing_if = "Option::is_none")]
-    pub via_ids: Option<[String; 2]>,
+    pub via_ids: Option<Vec<String>>,
 }
 
 impl FareResult {
@@ -132,7 +149,7 @@ pub struct Leg {
 #[derive(Debug, Clone, Serialize)]
 pub struct Route {
     pub legs: Vec<Leg>,
-    /// only for a plain graph path (not for a BTS<->MRT composed route)
+    /// only for a plain graph path (not for a route composed across systems)
     #[serde(skip_serializing_if = "Option::is_none")]
     pub rides: Option<usize>,
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -192,7 +209,8 @@ fn strs(v: &[&str]) -> Vec<String> {
     v.iter().map(|s| s.to_string()).collect()
 }
 
-/// Ordered stations of each line, as (line id, stations). N6 (Sena Ruam) is not open.
+/// Ordered stations of each line, as (line id, stations). N6 (Sena Ruam) is not open, nor are Rama VI Bridge and
+/// Bang Kruai (RW03, RW04) on the SRT Light Red Line.
 fn sequences() -> Vec<(&'static str, Vec<String>)> {
     let mut sukhumvit: Vec<String> = rng("N", 7, 24, false).into_iter().rev().collect();
     sukhumvit.extend(strs(&["N5", "N4", "N3", "N2", "N1", "CEN"]));
@@ -211,23 +229,33 @@ fn sequences() -> Vec<(&'static str, Vec<String>)> {
         ("PP", rng("PP", 1, 16, true)),
         ("BL", blue_west),
         ("BL", rng("BL", 1, 32, true)), // loop; BL32 joins BL01 again below
+        ("RN", rng("RN", 1, 10, true)), // SRT Dark Red: Krung Thep Aphiwat .. Rangsit
+        ("RW", strs(&["RN01", "RW02", "RW05", "RW06"])), // SRT Light Red: Krung Thep Aphiwat .. Taling Chan
+        ("ARL", rng("A", 1, 8, false)), // Airport Rail Link: Suvarnabhumi .. Phaya Thai
+        ("BRT", rng("BRT", 1, 14, true)), // BRT: Sathorn .. Ratchaphruek
     ]
 }
 
 /// Walking interchanges between separate stations.
-const WALK: [(&str, &str); 11] = [
+const WALK: [(&str, &str); 19] = [
     ("N17", "PK16"), ("E15", "YL23"), ("S7", "G1"), ("BL10", "PP16"), ("N8", "BL13"), ("N9", "BL14"),
     ("E4", "BL22"), ("S2", "BL26"), ("S12", "BL34"), ("YL01", "BL15"), ("PK01", "PP11"),
+    ("RN01", "BL11"), ("RW02", "PP15"), ("RN06", "PK14"), ("A8", "N2"), ("A6", "BL21"), ("A4", "YL11"),
+    ("BRT01", "S3"), ("BRT14", "S10"),
 ];
 
-/// Bend points so the drawn line follows the map's curves.
-const BEND: [(&str, f64, f64); 18] = [
-    ("N23|N22", 1160.0, 97.0), ("E10|E11", 1432.0, 1290.0), ("S6|S7", 905.0, 1420.0), ("BL06|BL07", 520.0, 930.0), ("BL09|BL10", 649.0, 800.0),
-    ("BL12|BL13", 933.0, 800.0), ("BL13|BL14", 933.0, 697.0), ("BL15|BL16", 1062.0, 697.0), ("BL18|BL19", 1194.0, 819.0),
-    ("BL23|BL24", 1194.0, 1217.0), ("BL30|BL31", 668.0, 1217.0), ("BL31|BL32", 606.0, 1284.0), ("PK24|PK25", 1565.0, 309.0),
-    ("PK10|MT01", 597.0, 285.0), ("PK06|PK07", 420.0, 309.0), ("YL20|YL21", 1597.0, 1497.0), ("YL09|YL10", 1597.0, 860.0),
-    ("YL05|YL06", 1395.0, 680.0),
-];
+/// The operators whose stations a route priced by `op` may pass through (NET in core.js): BTS and BEM price their
+/// trips over the BTS + MRT network (BTS's Sukhumvit <-> Yellow trips count the MRT stop Phahon Yothin - Lat Phrao);
+/// SRT, ARL and BRT over their own lines. None: anywhere.
+pub fn network(op: &str) -> Option<&'static [&'static str]> {
+    match op {
+        "BTS" | "MRT" => Some(&["BTS", "MRT"]),
+        "SRT" => Some(&["SRT"]),
+        "ARL" => Some(&["ARL"]),
+        "BRT" => Some(&["BRT"]),
+        _ => None,
+    }
+}
 
 struct Edge {
     to: usize,
@@ -239,12 +267,8 @@ pub struct Net {
     pub data: Data,
     idx: HashMap<String, usize>,
     adj: Vec<Vec<Edge>>,
-    bend: HashMap<&'static str, Vec<[f64; 2]>>,
-}
-
-fn js_lt(a: Option<i32>, b: Option<i32>) -> bool {
-    // JavaScript `<` on number|null (null counts as 0)
-    a.unwrap_or(0) < b.unwrap_or(0)
+    /// each interchange both ways: (from station, to station, label)
+    xi: Vec<(String, String, String)>,
 }
 
 fn add(a: Option<i32>, b: Option<i32>) -> Option<i32> {
@@ -271,11 +295,8 @@ impl Net {
         for (a, b) in WALK {
             link(a, b, None, WALKCOST);
         }
-        let mut bend: HashMap<&'static str, Vec<[f64; 2]>> = HashMap::new();
-        for (k, x, y) in BEND {
-            bend.entry(k).or_default().push([x, y]);
-        }
-        Ok(Net { data, idx, adj, bend })
+        let xi = data.interchanges.iter().flat_map(|(x, y, l)| [(x.clone(), y.clone(), l.clone()), (y.clone(), x.clone(), l.clone())]).collect();
+        Ok(Net { data, idx, adj, xi })
     }
 
     pub fn station(&self, id: &str) -> Option<&Station> {
@@ -287,13 +308,13 @@ impl Net {
         [c.0 * W, c.1 * W]
     }
 
-    /// bend points then the end station, for drawing x -> y
+    /// the track's points then the end station, for drawing x -> y
     fn seg(&self, x: &str, y: &str) -> Vec<[f64; 2]> {
         let k1 = format!("{x}|{y}");
         let k2 = format!("{y}|{x}");
-        let mut out: Vec<[f64; 2]> = if let Some(m) = self.bend.get(k1.as_str()) {
+        let mut out: Vec<[f64; 2]> = if let Some(m) = self.data.track.get(&k1) {
             m.clone()
-        } else if let Some(m) = self.bend.get(k2.as_str()) {
+        } else if let Some(m) = self.data.track.get(&k2) {
             m.iter().rev().cloned().collect()
         } else {
             vec![]
@@ -314,7 +335,7 @@ impl Net {
         }
         let r = Self::row(&self.data.bts, a, b)?;
         let g = |i: usize| r.get(i).copied().flatten();
-        Some(Fare { single: g(0), student: g(1), adult: g(2), senior: g(3), child: None, mins: g(4), stops: g(5), transfers: g(6), token_by: None })
+        Some(Fare { single: g(0), student: g(1), adult: g(2), senior: g(3), child: None, mins: g(4), stops: g(5), transfers: g(6), token_by: None, est: g(7).is_some_and(|v| v != 0) })
     }
 
     pub fn mrt_fare(&self, a: &str, b: &str) -> Option<Fare> {
@@ -326,54 +347,106 @@ impl Net {
         Some(Fare {
             adult: g(0), student: g(1), senior: g(2), child: g(3), single: g(4),
             token_by: Some(Who { adult: g(4), student: g(5), senior: g(6), child: g(7) }),
-            mins: g(8), stops: g(9), transfers: None,
+            mins: g(8), stops: g(9), ..Default::default()
         })
+    }
+
+    /// SRT, ARL and BRT tables: [adult, student, senior, child, single, stops] (no travel times)
+    fn table_fare(t: &HashMap<String, Vec<Option<i32>>>, a: &str, b: &str) -> Option<Fare> {
+        if a == b {
+            return Some(Fare { adult: Some(0), student: Some(0), senior: Some(0), child: Some(0), single: Some(0), mins: Some(0), stops: Some(0), ..Default::default() });
+        }
+        let r = Self::row(t, a, b)?;
+        let g = |i: usize| r.get(i).copied().flatten();
+        Some(Fare { adult: g(0), student: g(1), senior: g(2), child: g(3), single: g(4), mins: None, stops: g(5), ..Default::default() })
+    }
+
+    /// One operator's fare between two of its stations.
+    pub fn op_fare(&self, op: &str, a: &str, b: &str) -> Option<Fare> {
+        match op {
+            "BTS" => self.bts_fare(a, b),
+            "MRT" => self.mrt_fare(a, b),
+            "SRT" => Self::table_fare(&self.data.srt, a, b),
+            "ARL" => Self::table_fare(&self.data.arl, a, b),
+            "BRT" => Self::table_fare(&self.data.brt, a, b),
+            _ => None,
+        }
     }
 
     fn sum(f1: &Fare, f2: &Fare) -> Fare {
         Fare {
             adult: add(f1.adult, f2.adult), student: add(f1.student, f2.student), senior: add(f1.senior, f2.senior),
             child: add(f1.child, f2.child), single: add(f1.single, f2.single), mins: add(f1.mins, f2.mins),
+            est: f1.est || f2.est,
             ..Default::default()
         }
     }
 
-    /// Fare between two stations: direct within one operator, or BTS + MRT summed at the cheapest interchange.
-    pub fn fare(&self, a: &str, b: &str) -> FareResult {
+    /// How good a total is for the passenger (smaller is better): their own price when known, else the adult price
+    /// after every known one.
+    fn rank(t: &Fare, who: &str) -> (u8, i32) {
+        match t.get(who) {
+            Some(v) => (0, v),
+            None => (1, t.adult.unwrap_or(0)),
+        }
+    }
+
+    /// Fare between two stations for a passenger (`who`: adult, student, senior, child or single). Within one
+    /// operator, that operator's fare; between operators, the sum of each operator's fare, changing at interchanges:
+    /// two systems, or three with one in between. The way cheapest for the passenger wins; on a tie, fewer systems,
+    /// then the order of the interchanges in the data.
+    pub fn fare(&self, a: &str, b: &str, who: &str) -> FareResult {
         let (Some(sa), Some(sb)) = (self.station(a), self.station(b)) else { return FareResult::missing() };
         if sa.op == sb.op {
-            let f = if sa.op == "BTS" { self.bts_fare(a, b) } else { self.mrt_fare(a, b) };
-            return match f {
+            return match self.op_fare(&sa.op, a, b) {
                 Some(f) => FareResult { kind: "direct".into(), total: Some(f.clone()), legs: vec![FareLeg { op: sa.op.clone(), from: a.into(), to: b.into(), f }], via: None, via_ids: None },
                 None => FareResult::missing(),
             };
         }
-        let a_is_bts = sa.op == "BTS";
-        let (bs, ms) = if a_is_bts { (a, b) } else { (b, a) };
-        let mut best: Option<FareResult> = None;
-        for (bt, mr, label) in &self.data.interchanges {
-            let (Some(f1), Some(f2)) = (self.bts_fare(bs, bt), self.mrt_fare(mr, ms)) else { continue };
-            let t = Self::sum(&f1, &f2);
-            let legs = if a_is_bts {
-                vec![FareLeg { op: "BTS".into(), from: a.into(), to: bt.clone(), f: f1 }, FareLeg { op: "MRT".into(), from: mr.clone(), to: b.into(), f: f2 }]
-            } else {
-                vec![FareLeg { op: "MRT".into(), from: a.into(), to: mr.clone(), f: f2 }, FareLeg { op: "BTS".into(), from: bt.clone(), to: b.into(), f: f1 }]
-            };
-            let better = match &best {
-                None => true,
-                Some(cur) => js_lt(t.adult, cur.total.as_ref().and_then(|x| x.adult)),
-            };
-            if better {
-                best = Some(FareResult { kind: "cross".into(), total: Some(t), legs, via: Some(label.clone()), via_ids: Some([bt.clone(), mr.clone()]) });
+        let who = if who.is_empty() { "adult" } else { who };
+        let op_of = |id: &str| self.station(id).map_or("", |s| s.op.as_str());
+        let leg = |op: &str, from: &str, to: &str, f: Fare| FareLeg { op: op.into(), from: from.into(), to: to.into(), f };
+        let mut best: Option<((u8, i32), FareResult)> = None;
+        let mut consider = |legs: Vec<FareLeg>, via: Vec<String>, ids: Vec<String>| {
+            let t = legs.iter().skip(1).fold(legs[0].f.clone(), |t, l| Self::sum(&t, &l.f));
+            let k = Self::rank(&t, who);
+            if best.as_ref().map_or(true, |(bk, _)| k < *bk) {
+                best = Some((k, FareResult { kind: "cross".into(), total: Some(t), legs, via: Some(via), via_ids: Some(ids) }));
+            }
+        };
+        for (x, y, l) in &self.xi {
+            if op_of(x) != sa.op || op_of(y) != sb.op {
+                continue;
+            }
+            let (Some(f1), Some(f2)) = (self.op_fare(&sa.op, a, x), self.op_fare(&sb.op, y, b)) else { continue };
+            consider(vec![leg(&sa.op, a, x, f1), leg(&sb.op, y, b, f2)], vec![l.clone()], vec![x.clone(), y.clone()]);
+        }
+        for (x1, y1, l1) in &self.xi {
+            let m = op_of(y1);
+            if op_of(x1) != sa.op || m == sb.op {
+                continue;
+            }
+            let Some(f1) = self.op_fare(&sa.op, a, x1) else { continue };
+            for (x2, y2, l2) in &self.xi {
+                if op_of(x2) != m || op_of(y2) != sb.op {
+                    continue;
+                }
+                let (Some(f2), Some(f3)) = (self.op_fare(m, y1, x2), self.op_fare(&sb.op, y2, b)) else { continue };
+                consider(
+                    vec![leg(&sa.op, a, x1, f1.clone()), leg(m, y1, x2, f2), leg(&sb.op, y2, b, f3)],
+                    vec![l1.clone(), l2.clone()],
+                    vec![x1.clone(), y1.clone(), x2.clone(), y2.clone()],
+                );
             }
         }
-        best.unwrap_or_else(FareResult::missing)
+        best.map_or_else(FareResult::missing, |(_, r)| r)
     }
 
     // ------------------------------------------------------------ routes
 
-    /// Cheapest path on the station graph (ride a stop = 1, walking interchange = WALKCOST).
-    pub fn path(&self, a: &str, b: &str) -> Option<Route> {
+    /// Cheapest path on the station graph (ride a stop = 1, walking interchange = WALKCOST); with `allowed`, only
+    /// through those operators' stations (see [`network`]).
+    pub fn path(&self, a: &str, b: &str, allowed: Option<&[&str]>) -> Option<Route> {
         let (&ia, &ib) = (self.idx.get(a)?, self.idx.get(b)?);
         if ia == ib {
             return None;
@@ -399,6 +472,9 @@ impl Net {
             }
             done[u] = true;
             for e in &self.adj[u] {
+                if allowed.is_some_and(|ok| !ok.contains(&self.data.stations[e.to].op.as_str())) {
+                    continue;
+                }
                 let nd = dist[u] + e.cost;
                 if nd < dist[e.to] {
                     dist[e.to] = nd;
@@ -450,35 +526,55 @@ impl Net {
         Some(Route { rides: Some(nodes.len() - 1 - walks), transfers: Some(transfers), legs })
     }
 
-    /// Drawn route; a BTS<->MRT trip goes through the same interchange the fare was priced on.
+    /// Drawn route: each operator's part over its own network, through the interchanges the fare was priced on.
     pub fn compose_route(&self, a: &str, b: &str, r: &FareResult) -> Option<Route> {
         let (sa, sb) = (self.station(a)?, self.station(b)?);
         if sa.op == sb.op {
-            return self.path(a, b);
+            return self.path(a, b, network(&sa.op));
         }
-        let (Some(via), true) = (&r.via_ids, r.kind == "cross") else { return self.path(a, b) };
-        let (bt, mr) = (via[0].as_str(), via[1].as_str());
-        let (x, y) = if sa.op == "BTS" { (bt, mr) } else { (mr, bt) };
-        let p1 = if a == x { Some(vec![]) } else { self.path(a, x).map(|r| r.legs) };
-        let p2 = if y == b { Some(vec![]) } else { self.path(y, b).map(|r| r.legs) };
-        let (Some(p1), Some(p2)) = (p1, p2) else { return self.path(a, b) };
-        let mut legs = p1;
-        legs.push(Leg { walk: true, line: None, from: x.into(), to: y.into(), stops: vec![], pts: vec![self.p(x), self.p(y)] });
-        legs.extend(p2);
+        if r.kind != "cross" {
+            return self.path(a, b, None);
+        }
+        let mut legs: Vec<Leg> = vec![];
+        for (i, l) in r.legs.iter().enumerate() {
+            if i > 0 {
+                let p = &r.legs[i - 1];
+                legs.push(Leg { walk: true, line: None, from: p.to.clone(), to: l.from.clone(), stops: vec![], pts: vec![self.p(&p.to), self.p(&l.from)] });
+            }
+            if l.from != l.to {
+                match self.path(&l.from, &l.to, network(&l.op)) {
+                    Some(q) => legs.extend(q.legs),
+                    None => return self.path(a, b, None),
+                }
+            }
+        }
         Some(Route { legs, rides: None, transfers: None })
     }
 
     // ------------------------------------------------------------ price for the user's cards
 
+    /// Ways to pay one operator's part, as (card id, price). SRT and ARL: only the normal fare is known, so everyone
+    /// pays that. BRT: cash, or a Rabbit card (students and seniors pay less with it).
     fn options(op: &str, f: &Fare, pref: &Pref) -> Vec<(&'static str, i32)> {
         let (w, c) = (pref.who.as_str(), &pref.cards);
         let mut o = vec![];
-        if op == "BTS" {
-            if let (true, Some(v)) = (c.bts_stored, f.get(w)) { o.push(("bts_stored", v)); }
-            if let (true, Some(v)) = (c.bts_single, f.single) { o.push(("bts_single", v)); }
-        } else {
-            if let (true, Some(v)) = (c.mrt_card, f.get(w)) { o.push(("mrt_card", v)); }
-            if let (true, Some(v)) = (c.mrt_token, f.token_by.as_ref().and_then(|t| t.get(w))) { o.push(("mrt_token", v)); }
+        match op {
+            "BTS" => {
+                if let (true, Some(v)) = (c.bts_stored, f.get(w)) { o.push(("bts_stored", v)); }
+                if let (true, Some(v)) = (c.bts_single, f.single) { o.push(("bts_single", v)); }
+            }
+            "MRT" => {
+                if let (true, Some(v)) = (c.mrt_card, f.get(w)) { o.push(("mrt_card", v)); }
+                if let (true, Some(v)) = (c.mrt_token, f.token_by.as_ref().and_then(|t| t.get(w))) { o.push(("mrt_token", v)); }
+            }
+            "BRT" => {
+                if let (true, Some(v)) = (c.bts_stored, f.get(w)) { o.push(("bts_stored", v)); }
+                if let Some(v) = f.single { o.push(("brt_cash", v)); }
+            }
+            "SRT" | "ARL" => {
+                if let Some(v) = f.get(w) { o.push((if op == "SRT" { "srt_fare" } else { "arl_fare" }, v)); }
+            }
+            _ => {}
         }
         o
     }
@@ -500,7 +596,7 @@ impl Net {
         if self.station(a).is_none() || self.station(b).is_none() || a == b {
             return None;
         }
-        let fare = self.fare(a, b);
+        let fare = self.fare(a, b, &pref.who);
         let route = self.compose_route(a, b, &fare);
         let price = if fare.kind == "missing" { None } else { Some(self.price_for(&fare, pref)) };
         Some(Plan { fare, route, price })
@@ -521,12 +617,65 @@ mod tests {
         Pref { who: who.into(), cards: Cards { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false } }
     }
 
+    fn ids(v: &[&str]) -> Option<Vec<String>> {
+        Some(v.iter().map(|s| s.to_string()).collect())
+    }
+
     #[test]
     fn mrt_tao_poon_to_si_lom_matches_bem() {
         // values shown by metro.bemplc.co.th for BL10 -> BL26
-        let r = net().fare("BL10", "BL26");
+        let r = net().fare("BL10", "BL26", "adult");
         let t = r.total.unwrap();
         assert_eq!((t.adult, t.student, t.senior, t.child), (Some(44), Some(40), Some(22), Some(22)));
+    }
+
+    #[test]
+    fn srt_red_and_airport_rail_link_use_their_tables() {
+        // Rangsit -> Krung Thep Aphiwat (the table's Bang Sue): 42; Krung Thep Aphiwat -> Taling Chan: 35
+        let t = net().fare("RN10", "RN01", "adult").total.unwrap();
+        assert_eq!((t.adult, t.senior, t.stops), (Some(42), Some(42), Some(9)));
+        assert_eq!(net().fare("RN01", "RW06", "adult").total.unwrap().adult, Some(35));
+        // Phaya Thai -> Suvarnabhumi: 45; next station: 15
+        assert_eq!(net().fare("A8", "A1", "adult").total.unwrap().adult, Some(45));
+        assert_eq!(net().fare("A2", "A1", "adult").total.unwrap().adult, Some(15));
+    }
+
+    #[test]
+    fn brt_is_15_and_11_for_students_with_rabbit() {
+        let with_rabbit = net().plan("BRT01", "BRT14", &pref("student")).unwrap().price.unwrap();
+        assert_eq!((with_rabbit.total, with_rabbit.parts[0].card.as_str()), (Some(11), "bts_stored"));
+        let mut p = pref("student");
+        p.cards.bts_stored = false;
+        let cash = net().plan("BRT01", "BRT14", &p).unwrap().price.unwrap();
+        assert_eq!((cash.total, cash.parts[0].card.as_str()), (Some(15), "brt_cash"));
+        assert_eq!(net().plan("BRT01", "BRT14", &pref("adult")).unwrap().price.unwrap().total, Some(15));
+    }
+
+    #[test]
+    fn bts_fares_the_site_got_wrong_are_the_lines_summed() {
+        // the site priced Yellow -> Sukhumvit without the Yellow part (YL12 -> N8: 17) and had no fare from Krung Thon Buri
+        let t = net().fare("YL12", "N8", "adult").total.unwrap();
+        assert_eq!((t.adult, t.est), (Some(62), true));
+        assert_eq!(net().fare("PK14", "YL01", "adult").total.unwrap().adult, Some(55));
+        assert_eq!(net().fare("G1", "N8", "adult").total.unwrap().adult, Some(47));
+        // fares the site got right are not marked
+        assert!(!net().fare("N8", "E4", "adult").total.unwrap().est);
+    }
+
+    #[test]
+    fn three_systems_brt_bts_mrt() {
+        // BRT has no MRT interchange: BRT to Sathorn, BTS Chong Nonsi -> Sala Daeng, MRT Si Lom -> Tao Poon
+        let r = net().fare("BRT05", "BL10", "adult");
+        assert_eq!(r.kind, "cross");
+        assert_eq!(r.legs.iter().map(|l| l.op.as_str()).collect::<Vec<_>>(), ["BRT", "BTS", "MRT"]);
+        assert_eq!(r.via_ids, ids(&["BRT01", "S3", "S2", "BL26"]));
+    }
+
+    #[test]
+    fn each_passenger_gets_the_way_cheapest_for_them() {
+        // adults save by changing to the SRT Red at Lak Si (Pink line); seniors pay half on BTS + MRT but the full SRT fare
+        assert_eq!(net().fare("N24", "RN02", "adult").via_ids, ids(&["PK14", "RN06"]));
+        assert_eq!(net().fare("N24", "RN02", "senior").via_ids, ids(&["N8", "BL13", "BL11", "RN01"]));
     }
 
     #[test]

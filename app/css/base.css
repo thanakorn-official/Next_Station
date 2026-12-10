@@ -65,4 +65,18 @@ kbd{display:inline-block;min-width:22px;padding:0 6px;border:1.5px solid var(--r
 
 @keyframes fade{from{opacity:0}}
 @keyframes rise{from{translate:0 14px;opacity:0}}
+/* From Uiverse.io by andrew-demchenk0 - https://uiverse.io/andrew-demchenk0/nasty-frog-73
+   MIT License, Copyright (c) andrew-demchenk0 (A)
+   Colours follow the theme so the switch reads on both backgrounds. */
+.theme-toggle{--bg-color:var(--surface);--main-color:var(--ink);position:relative;flex:none;display:flex;justify-content:center;align-items:center;width:40px;height:40px;background-color:var(--bg-color);border-radius:100%;border:2px solid var(--main-color);box-shadow:4px 4px var(--main-color);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.theme-toggle-input{cursor:pointer;position:absolute;inset:0;width:100%;height:100%;margin:0;z-index:10;opacity:0}
+.theme-toggle-icon{position:absolute;inset:0;margin:auto;width:26px;height:26px}
+.theme-toggle-moon{fill:var(--main-color)}
+.theme-toggle-sun{stroke:var(--main-color);display:none}
+.theme-toggle-input:checked~.theme-toggle-sun{display:block}
+.theme-toggle-input:checked~.theme-toggle-moon{display:none}
+.theme-toggle:active{box-shadow:0 0 var(--main-color);transform:translate(3px,3px)}
+.theme-toggle:has(.theme-toggle-input:focus-visible){outline:3px solid var(--focus);outline-offset:4px}
+/* the theme cross-fade (View Transitions) */
+::view-transition-old(root),::view-transition-new(root){animation-duration:.32s;animation-timing-function:ease}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}

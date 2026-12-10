@@ -1,4 +1,4 @@
-# Next Station: แอปค่ารถไฟฟ้า BTS + MRT (Rust + Tauri 2)
+# Next Station: แอปค่ารถไฟฟ้ากรุงเทพ (Rust + Tauri 2)
 
 หน้าจอใช้เว็บแอปเดิมใน `../app` ส่วนการคำนวณ (ราคา หาเส้นทาง ราคาตามบัตรที่ติ๊ก) ทำด้วย Rust ใน `fare-core`
 หน้าเว็บเรียก Rust ผ่าน `__TAURI__.core.invoke('plan', {a, b, pref})` ถ้าเปิดเป็นเว็บธรรมดา (ไม่ได้อยู่ในแอป) จะใช้ `app/js/core.js` แทน ผลลัพธ์เหมือนกัน
@@ -7,7 +7,7 @@
 tauri/
   fare-core/          Rust: ข้อมูล + ราคา + หาเส้นทาง + ราคาตามบัตร (ไม่มี dependency ของ Tauri)
     data/app_data.json   ข้อมูลที่ฝังในแอป (สร้างโดย tools/prepare.mjs)
-    tests/               parity.rs = เทียบกับ JS ทุกคู่สถานี, data_consistency.rs = เทียบจำนวนสถานีกับข้อมูล BTS/BEM
+    tests/               parity.rs = เทียบกับ JS ทุกคู่สถานี, data_consistency.rs = เทียบจำนวนสถานีกับข้อมูล BTS/BEM และตารางสายสีแดง ARL BRT
   src-tauri/          ตัวแอป Tauri (คำสั่ง `plan`) + gen/android
   tools/prepare.mjs   คัดลอก ../app ทั้งโฟลเดอร์ไป www/ และสร้าง app_data.json
   tools/gen_fixture.mjs  สร้างผลลัพธ์อ้างอิงจาก JS ให้ parity test

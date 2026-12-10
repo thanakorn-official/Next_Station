@@ -48,7 +48,8 @@ function linePalette(LN,dark){const P={};
 /* ---------- theme: follow the phone, or the user's choice (also set before first paint by each page's <head>) ---------- */
 const mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):{matches:false};
 let mode='auto'; try{mode=localStorage.getItem('theme')||'auto';}catch(e){}
-const subs=[];
+const subs=[], waits=[];
+const reduceMotion=()=>!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
 const theme={
   get mode(){return mode;},
   dark:()=>document.documentElement.dataset.theme==='dark',
@@ -58,27 +59,44 @@ const theme={
     const m=$('meta[name=theme-color]'); if(m)m.content=d?'#10182b':'#ffffff';
     subs.forEach(f=>f(d));
   },
-  set(t){mode=t;try{localStorage.setItem('theme',t);}catch(e){} theme.apply();},
+  // the user's choice cross-fades: the old look stays on screen until the new map picture is decoded
+  set(t){mode=t;try{localStorage.setItem('theme',t);}catch(e){}
+    if(!document.startViewTransition||reduceMotion()){theme.apply();return;}
+    document.startViewTransition(()=>{theme.apply();return Promise.race([Promise.all(waits.map(f=>f())),new Promise(r=>setTimeout(r,700))]);});},
   on(f){subs.push(f);},
-  // a round button that flips light/dark; its icon shows what you get
-  button(el){const paint=d=>{el.innerHTML=d?ICON.sun:ICON.moon;el.setAttribute('aria-label',d?'เปลี่ยนเป็นโหมดสว่าง':'เปลี่ยนเป็นโหมดมืด');};
-    theme.on(paint); el.addEventListener('click',()=>theme.set(theme.dark()?'light':'dark'));},
+  wait(f){waits.push(f);},   // f() -> a promise the cross-fade waits for (at most 0.7 s)
+  /* From Uiverse.io by andrew-demchenk0 - https://uiverse.io/andrew-demchenk0/nasty-frog-73
+     MIT License, Copyright (c) andrew-demchenk0 (A)
+     A round switch: ticked is dark mode, and the icon shows the mode you would switch to. */
+  button(el){
+    el.innerHTML=`<input class="theme-toggle-input" type="checkbox" role="switch" aria-label="โหมดมืด">`+
+      `<svg width="24" viewBox="0 0 24 24" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" stroke="currentColor" height="24" fill="none" class="theme-toggle-icon theme-toggle-sun" aria-hidden="true"><circle r="5" cy="12" cx="12"></circle><line y2="3" y1="1" x2="12" x1="12"></line><line y2="23" y1="21" x2="12" x1="12"></line><line y2="5.64" y1="4.22" x2="5.64" x1="4.22"></line><line y2="19.78" y1="18.36" x2="19.78" x1="18.36"></line><line y2="12" y1="12" x2="3" x1="1"></line><line y2="12" y1="12" x2="23" x1="21"></line><line y2="18.36" y1="19.78" x2="5.64" x1="4.22"></line><line y2="4.22" y1="5.64" x2="19.78" x1="18.36"></line></svg>`+
+      `<svg viewBox="0 0 24 24" class="theme-toggle-icon theme-toggle-moon" aria-hidden="true"><path d="m12.3 4.9c.4-.2.6-.7.5-1.1s-.6-.8-1.1-.8c-4.9.1-8.7 4.1-8.7 9 0 5 4 9 9 9 3.8 0 7.1-2.4 8.4-5.9.2-.4 0-.9-.4-1.2s-.9-.2-1.2.1c-1 .9-2.3 1.4-3.7 1.4-3.1 0-5.7-2.5-5.7-5.7 0-1.9 1.1-3.8 2.9-4.8zm2.8 12.5c.5 0 1 0 1.4-.1-1.2 1.1-2.8 1.7-4.5 1.7-3.9 0-7-3.1-7-7 0-2.5 1.4-4.8 3.5-6-.7 1.1-1 2.4-1 3.8-.1 4.2 3.4 7.6 7.6 7.6z"></path></svg>`;
+    const input=el.querySelector('input'), paint=d=>{input.checked=d;};
+    theme.on(paint); paint(theme.dark());
+    input.addEventListener('change',()=>theme.set(input.checked?'dark':'light'));},
 };
 const onScheme=()=>{if(mode==='auto')theme.apply();};
 if(mq.addEventListener)mq.addEventListener('change',onScheme); else if(mq.addListener)mq.addListener(onScheme);
 
 /* ---------- small shared bits ---------- */
-// station code badge, styled like the station markers on the map
-const codeBadge=(id,st,pal)=>{const p=pal[st.lines[0]];return`<span class="code" style="--r:${p.ring};--t:${p.code}">${id}</span>`;};
+// station code badge, styled like the station markers on the map (BRT stations have no codes on the map: "BRT")
+const codeBadge=(id,st,pal)=>{const p=pal[st.lines[0]];return`<span class="code" style="--r:${p.ring};--t:${p.code}">${st.op==='BRT'?'BRT':id}</span>`;};
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=x=>(x||'').toLowerCase().replace(/\s+/g,'');
 // "2026-12-10" -> "10 ธ.ค. 2569"
-const thaiDate=iso=>{try{return new Date(iso+'T12:00:00').toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'numeric'});}catch(e){return iso;}};
+// by hand: the first toLocaleDateString('th-TH') loads the Thai locale data, which stalled opening the trip details
+const TH_MONTHS=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const thaiDate=iso=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(iso||'');return m&&TH_MONTHS[m[2]-1]?`${+m[3]} ${TH_MONTHS[m[2]-1]} ${+m[1]+543}`:iso;};
 // where the prices come from, and when they were collected
 function sourceNote(D){const u=D.updated||{};
   if(u.bts&&u.bts===u.mrt)return`ราคาจากหน้าคำนวณค่าโดยสารของ BTS และ BEM เก็บเมื่อ ${thaiDate(u.bts)}`;
   if(u.bts&&u.mrt)return`ราคาจากหน้าคำนวณค่าโดยสารของ BTS (เก็บเมื่อ ${thaiDate(u.bts)}) และ BEM (เก็บเมื่อ ${thaiDate(u.mrt)})`;
   return'ราคาจากหน้าคำนวณค่าโดยสารของ BTS และ BEM';}
+// the systems whose prices are typed in from a table or a rule (data/srt_fares.json, arl_fares.json, brt_fares.json)
+const srtArlNote='ราคาสายสีแดงและแอร์พอร์ต เรล ลิงก์มาจากตารางค่าโดยสาร ซึ่งมีแต่ราคาปกติ แอปจึงใช้ราคานี้กับผู้โดยสารทุกประเภท';
+const brtNote='BRT ราคา 15 บาทตลอดสาย นักเรียน นักศึกษา และผู้สูงอายุที่ใช้บัตร Rabbit จ่าย 11 บาท';
+const otherNote=srtArlNote+' '+brtNote;
 
-window.UI={$,svg,ICON,shade,contrast,linePalette,INK,theme,codeBadge,esc,norm,thaiDate,sourceNote};
+window.UI={$,svg,ICON,reduceMotion,shade,contrast,linePalette,INK,theme,codeBadge,esc,norm,thaiDate,sourceNote,srtArlNote,brtNote,otherNote};
 })();

@@ -8,6 +8,8 @@ use std::collections::HashMap;
 #[derive(Deserialize)]
 struct Fixture {
     prefs: Vec<Pref>,
+    /// the other passengers, whose way between systems is checked too
+    who: Vec<String>,
     cases: HashMap<String, Option<Case>>,
 }
 
@@ -19,14 +21,16 @@ struct Case {
     r: Option<String>,
     g: Option<f64>,
     p: Vec<Option<(Option<i32>, String, String)>>,
+    /// per passenger in `who`: the interchanges of their fare (or its kind), space separated
+    w: String,
 }
 
-fn normalize(p: &Plan, prefs: &[Pref]) -> Case {
+fn normalize(p: &Plan, prefs: &[Pref], who: &[String], a: &str, b: &str) -> Case {
     let f = &p.fare;
     let legs = p.route.as_ref().map(|r| &r.legs);
     Case {
         k: f.kind.clone(),
-        t: f.total.as_ref().map(|t| vec![t.adult, t.student, t.senior, t.child, t.single, t.mins, t.stops, t.transfers]),
+        t: f.total.as_ref().map(|t| vec![t.adult, t.student, t.senior, t.child, t.single, t.mins, t.stops, t.transfers, Some(t.est as i32)]),
         v: f.via_ids.as_ref().map(|v| v.to_vec()),
         r: legs.map(|ls| {
             ls.iter()
@@ -50,6 +54,14 @@ fn normalize(p: &Plan, prefs: &[Pref]) -> Case {
                 Some((q.total, parts, q.missing.join(" ")))
             })
             .collect(),
+        w: who
+            .iter()
+            .map(|w| {
+                let r = net().fare(a, b, w);
+                r.via_ids.map_or(r.kind, |v| v.join(","))
+            })
+            .collect::<Vec<_>>()
+            .join(" "),
     }
 }
 
@@ -60,7 +72,7 @@ fn rust_matches_javascript_on_every_station_pair() {
     let mut bad = vec![];
     for (key, want) in &fx.cases {
         let (a, b) = key.split_once('>').unwrap();
-        let got = net().plan(a, b, &fx.prefs[0]).map(|p| normalize(&p, &fx.prefs));
+        let got = net().plan(a, b, &fx.prefs[0]).map(|p| normalize(&p, &fx.prefs, &fx.who, a, b));
         let same = match (&got, want) {
             (Some(g), Some(w)) => {
                 let geo = match (g.g, w.g) {
@@ -68,7 +80,7 @@ fn rust_matches_javascript_on_every_station_pair() {
                     (None, None) => true,
                     _ => false,
                 };
-                geo && g.k == w.k && g.t == w.t && g.v == w.v && g.r == w.r && g.p == w.p
+                geo && g.k == w.k && g.t == w.t && g.v == w.v && g.r == w.r && g.p == w.p && g.w == w.w
             }
             (None, None) => true,
             _ => false,

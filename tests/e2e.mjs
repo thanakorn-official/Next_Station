@@ -51,7 +51,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.click('#more'); await p.waitForTimeout(250);
   const strip = await text(p, '.strip');
   ok(strip.includes('สวนจตุจักร') && strip.includes('MRT 44'), 'route steps walk to Chatuchak Park and price the MRT part', strip.slice(0, 120));
-  await trip(p, 'E15', 'BL10'); await p.click('#more'); await p.waitForTimeout(250);
+  await trip(p, 'E1', 'BL10'); await p.click('#more'); await p.waitForTimeout(250);
   ok((await text(p, '.meta')).includes('เปลี่ยนสาย 1 ครั้ง'), 'BTS -> MRT trip counts one change of trains', await text(p, '.meta'));
   const parts = await p.$$eval('.box .fr .num', xs => xs.map(x => parseInt(x.innerText)));
   ok(parts.length === 3 && parts[0] + parts[1] === parts[2] && String(parts[2]) === await text(p, '.tk-price'), 'per-system fares add up to the ticket', JSON.stringify(parts));
@@ -59,12 +59,12 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
 
   // swap, clear, recent trips
   await p.click('#swap'); await p.waitForTimeout(300);
-  ok(JSON.stringify(await state(p)).includes('"A":"BL10","B":"E15"'), 'swap button swaps origin and destination');
+  ok(JSON.stringify(await state(p)).includes('"A":"BL10","B":"E1"'), 'swap button swaps origin and destination');
   await p.click('[data-clr=A]'); await p.click('[data-clr=B]'); await p.waitForTimeout(300);
   ok((await state(p)).A === null && await p.isVisible('.guide'), 'clearing both brings back the steps');
   ok(await p.isVisible('.recent .rt'), 'recent trips are offered');
   await p.click('.recent .rt'); await p.waitForTimeout(400);
-  ok((await state(p)).A === 'BL10' && (await state(p)).B === 'E15', 'tapping a recent trip loads it');
+  ok((await state(p)).A === 'BL10' && (await state(p)).B === 'E1', 'tapping a recent trip loads it');
 
   // survives a reload
   await p.reload(); await p.waitForTimeout(700);
@@ -109,8 +109,10 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok((await text(p, '#sbody')).includes('ทางเดินเชื่อม') && !(await p.isVisible('.who')), 'two stations joined by a walkway say so, without a card row');
 
   await p.goto(srv.url + 'table.html?from=N8'); await p.waitForTimeout(500);
-  const rows = await p.$$eval('#tres tbody tr', xs => xs.length);
-  ok(rows === 171, 'fare table from Mo Chit lists every other station', `${rows} rows`);
+  const rows = await p.$$eval('#tres tbody tr', xs => xs.length), all = await p.evaluate(() => window.DATA.stations.length);
+  ok(rows === all - 1 && all === 207, 'fare table from Mo Chit lists every other station', `${rows} rows of ${all} stations`);
+  const rangsit = await p.$eval('#tres a[href*="to=RN10"]', a => a.closest('tr').innerText.replace(/\s+/g, ' ')).catch(() => '');
+  ok(/รวม \d ระบบ/.test(rangsit), 'a trip to the SRT Red Line is marked as adding systems', rangsit);
   const e4 = await p.$eval('#tres a[href*="to=E4"]', a => a.closest('tr').innerText.replace(/\s+/g, ' ')).catch(() => '');
   await p.goto(srv.url + '?from=N8&to=E4'); await p.waitForTimeout(500);
   ok(e4.includes(await text(p, '.tk-price')), 'table price matches the map for Mo Chit to Asok', `${e4} / ${await text(p, '.tk-price')}`);
@@ -126,6 +128,30 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.click('#oq'); await p.keyboard.type('สยาม'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
   ok((await p.inputValue('#oq')).includes('CEN') && (await p.$$eval('#tres tbody tr', xs => xs.length)) > 100, 'origin picker works with the keyboard', await p.inputValue('#oq'));
   ok(errs.length === 0, 'no console errors on links and the table', errs.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- SRT Red, Airport Rail Link, BRT, and trips across three systems ---------- */
+{
+  const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
+  const mine = { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false };
+  const fare = async (a, z, who, cards) => { await p.evaluate(([w, c]) => window.__app.setPref(w, c), [who, cards]); await trip(p, a, z); return text(p, '.tk-price'); };
+  ok(await fare('RN10', 'RN01', 'adult', mine) === '42', 'SRT Rangsit -> Krung Thep Aphiwat is 42 (fare table)', await text(p, '.tk-price'));
+  ok(await fare('A8', 'A1', 'adult', mine) === '45', 'ARL Phaya Thai -> Suvarnabhumi is 45', await text(p, '.tk-price'));
+  const withRabbit = await fare('BRT01', 'BRT14', 'student', mine), cash = await fare('BRT01', 'BRT14', 'student', { bts_stored: false });
+  ok(withRabbit === '11' && cash === '15', 'BRT is 11 for a student with Rabbit, 15 in cash', `${withRabbit} / ${cash}`);
+  ok((await text(p, '.who')).includes('เงินสด'), 'the BRT cash fare says it is paid in cash', await text(p, '.who'));
+  await fare('BRT05', 'BL10', 'adult', mine); await p.click('#more'); await p.waitForTimeout(250);
+  const parts = await p.$$eval('.box .fr .num', xs => xs.map(x => parseInt(x.innerText))), strip = await text(p, '.strip');
+  ok(parts.length === 4 && parts[0] + parts[1] + parts[2] === parts[3] && String(parts[3]) === await text(p, '.tk-price') && /BRT.*BTS.*MRT/.test(strip),
+    'BRT -> BTS -> MRT trip prices each system and adds them up', JSON.stringify(parts));
+  ok((await text(p, '#sbody')).includes('BRT กับ BTS กับ MRT'), 'a three-system fare names the systems it adds');
+  ok(await fare('YL12', 'N8', 'adult', mine) === '62' && (await text(p, '#sbody')).includes('แอปคำนวณเอง'),
+    'a BTS fare the site underpriced is the lines summed, and says so', await text(p, '.tk-price'));
+  ok(await fare('N8', 'E4', 'adult', mine) && !(await text(p, '#sbody')).includes('แอปคำนวณเอง'), 'a fare from the BTS site carries no computed note');
+  await fare('N17', 'PK16', 'adult', mine);
+  ok((await text(p, '#sbody')).includes('ทางเดินเชื่อม'), 'Wat Phra Sri Mahathat on two BTS lines is a walk, not a ride', await text(p, '#sbody'));
+  ok(errs.length === 0, 'no console errors on the new lines', errs.join(' | '));
   await ctx.close();
 }
 

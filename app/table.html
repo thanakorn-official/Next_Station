@@ -9,8 +9,8 @@
 <link rel="apple-touch-icon" href="img/apple-touch-icon.png">
 <link rel="preload" href="fonts/plex-looped-400-thai.woff2" as="font" type="font/woff2" crossorigin>
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="description" content="ตารางค่าโดยสาร BTS และ MRT จากสถานีที่เลือกไปทุกสถานี">
-<title>ตารางค่าโดยสาร · Next Station</title>
+<meta name="description" content="ตารางค่าโดยสาร BTS, MRT, สายสีแดง, แอร์พอร์ต เรล ลิงก์ และ BRT จากสถานีที่เลือกไปทุกสถานี">
+<title>Next Station</title>
 <script>/* pick the theme before the first paint so dark mode never flashes white */
 (function(){var t='auto';try{t=localStorage.getItem('theme')||'auto'}catch(e){}
 var d=t==='dark'||(t==='auto'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
@@ -23,12 +23,12 @@ var m=document.querySelector('meta[name=theme-color]');if(m)m.content=d?'#10182b
 <div class="wrap">
   <header class="tb">
     <a class="back" href="index.html" id="back"></a>
-    <button class="round" id="themebtn"></button>
+    <label class="theme-toggle" id="themebtn"></label>
   </header>
 
   <main>
     <h1>ตารางค่าโดยสาร</h1>
-    <p class="lead">เลือกสถานีต้นทาง แล้วดูราคาไปทุกสถานี BTS และ MRT แตะชื่อปลายทางเพื่อดูเส้นทางบนแผนที่</p>
+    <p class="lead">เลือกสถานีต้นทาง แล้วดูราคาไปทุกสถานี แตะชื่อปลายทางเพื่อดูเส้นทางบนแผนที่</p>
 
     <div class="field">
       <label for="oq">จากสถานี</label>
