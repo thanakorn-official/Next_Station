@@ -25,14 +25,15 @@ const WHO=[['adult','บุคคลทั่วไป','ผู้ใหญ่',
 const CARDS=[
   {id:'bts_stored',name:'บัตรเติมเงิน Rabbit',short:'Rabbit',op:'BTS',label:'BTS และ BRT',kind:'card',title:'Rabbit',sub:'บัตรเติมเงิน',use:['BTS','BRT'],tall:true,color:['#f7931e','#2b1500']},
   {id:'bts_single',name:'ตั๋วเที่ยวเดียว BTS',short:'ตั๋วเที่ยวเดียว',op:'BTS',kind:'ticket',title:'ตั๋วเที่ยวเดียว',sub:'ซื้อที่สถานี'},
-  {id:'mrt_card',name:'บัตรโดยสาร MRT',short:'บัตร MRT',op:'MRT',kind:'card',title:'บัตร MRT',sub:'บัตรเติมเงิน'},
+  {id:'mrt_card',name:'บัตรแมงมุม EMV',short:'แมงมุม EMV',op:'MRT',kind:'card',title:'แมงมุม EMV',sub:'บัตรเติมเงิน'},
+  {id:'emv',name:'บัตรเครดิต / เดบิต (แตะจ่าย)',short:'บัตรเครดิต/เดบิต',op:'MRT',kind:'card',title:'บัตรเครดิต/เดบิต',sub:'แตะจ่าย',color:['#2b2f3a','#fff']},
   {id:'mrt_token',name:'เหรียญโดยสาร MRT',short:'เหรียญ MRT',op:'MRT',kind:'coin',title:'เหรียญ',sub:'ซื้อที่สถานี',color:['#23262e','#fff']}];
 const OPLINE={BTS:'1',MRT:'BL'};
 // the other ways a part of a trip is paid, which need no choice: SRT and ARL at their normal fare, BRT in cash
 const OTHERPAY=[['srt_fare','ราคาปกติ','ตั๋วสายสีแดง'],['arl_fare','ราคาปกติ','ตั๋ว ARL'],['brt_cash','เงินสด','เงินสด BRT']];
 const CARDNAME=Object.fromEntries([...CARDS.map(c=>[c.id,c.name]),...OTHERPAY.map(([k,n])=>[k,n])]);
 const CARDSHORT=Object.fromEntries([...CARDS.map(c=>[c.id,c.short]),...OTHERPAY.map(([k,,s])=>[k,s])]);
-let PREF={who:'adult',cards:{bts_stored:true,bts_single:false,mrt_card:true,mrt_token:false}};
+let PREF={who:'adult',cards:{bts_stored:true,bts_single:false,mrt_card:true,mrt_token:false,emv:false}};
 try{const sv=JSON.parse(localStorage.getItem('fare-pref')||'null');if(sv){PREF.who=sv.who||PREF.who;Object.assign(PREF.cards,sv.cards||{});}}catch(e){}
 const savePref=()=>{try{localStorage.setItem('fare-pref',JSON.stringify(PREF));}catch(e){}};
 const who=()=>WHO.find(w=>w[0]===PREF.who);
@@ -487,7 +488,10 @@ function closeModal(){
   if(modalFrom&&modalFrom.isConnected)modalFrom.focus(); modalFrom=null;
 }
 // the ways to pay, grouped by who runs the line; cards are drawn like EMV cards (chip + contactless mark)
-function payColor(c){const p=PAL[OPLINE[c.op]];return c.color?{ring:c.color[0],on:c.color[1]}:{ring:p.ring,on:p.on};}
+// Rabbit's colour tells its kind (BTS): adults orange, students green, seniors purple
+const RABBIT={adult:['#f7931e','#2b1500'],student:['#3aa935','#fff'],senior:['#7d3c98','#fff']};
+function payColor(c){if(c.id==='bts_stored'){const r=RABBIT[PREF.who]||RABBIT.adult;return{ring:r[0],on:r[1]};}
+  const p=PAL[OPLINE[c.op]];return c.color?{ring:c.color[0],on:c.color[1]}:{ring:p.ring,on:p.on};}
 const OTHERLINE={srt_fare:'RN',arl_fare:'ARL',brt_cash:'BRT'};
 function miniCard(id){
   const c=CARDS.find(x=>x.id===id);
@@ -505,25 +509,32 @@ function openInfo(notes,pf,price){
   $('#iclose').onclick=closeModal; $('#idone2').onclick=closeModal;
 }
 // the dialog's ways to pay, by kind; each drawn after the real card or token (not a copy of it) with the lines it works on
-const PAYGROUPS=[['บัตรเติมเงิน','ใช้ได้หลายเที่ยว เติมเงินที่สถานี',['bts_stored','mrt_card']],['ซื้อที่สถานี','ใช้ได้เที่ยวเดียว ซื้อก่อนขึ้นรถ',['bts_single','mrt_token']]];
-const PAYUSE={bts_stored:[['1','BTS'],['BRT','BRT']],bts_single:[['1','BTS']],mrt_card:[['BL','MRT']],mrt_token:[['BL','MRT']]};
+const PAYGROUPS=[['บัตรใช้ประจำ','ใช้ได้หลายเที่ยว ราคาตามประเภทผู้โดยสาร',['bts_stored','mrt_card']],
+  ['บัตรเครดิต / เดบิต','แตะจ่ายที่ประตูได้เลย คิดราคาบุคคลทั่วไป',['emv']],
+  ['ซื้อที่สถานี','ใช้ได้เที่ยวเดียว ซื้อก่อนขึ้นรถ',['bts_single','mrt_token']]];
+const PAYUSE={bts_stored:[['1','BTS'],['BRT','BRT']],bts_single:[['1','BTS']],mrt_card:[['BL','MRT']],mrt_token:[['BL','MRT']],
+  emv:[['BL','MRT'],['5','ชมพู'],['4','เหลือง']]};
 const WAVES='<svg class="nfc" viewBox="0 0 16 16"><path d="M5 4.5a5 5 0 0 1 0 7M8 2.8a8 8 0 0 1 0 10.4M11 1a11 11 0 0 1 0 14"/></svg>';
 const ART={
   bts_stored:`<i class="ears"><i></i><i></i></i><b class="wm">rabbit</b>${WAVES}`,
-  mrt_card:`<i class="band"></i><b class="wm">MRT</b><small>STORED VALUE</small>${WAVES}`,
+  mrt_card:`<i class="web"></i><b class="wm">แมงมุม</b><small>EMV</small>${WAVES}`,
+  emv:`<i class="chip"></i><b class="wm">•••• 4821</b><small>DEBIT</small>${WAVES}<i class="mk"><i></i><i></i></i>`,
   bts_single:`<i class="band"></i><b class="wm">BTS</b><small>SINGLE JOURNEY</small>`,
   mrt_token:`<i class="rim"></i><b class="wm">MRT</b>`};
+const RKIND={adult:'ADULT',student:'STUDENT',senior:'SENIOR'};
+const rabbitStyle=()=>{const p=payColor(CARDS[0]);return` style="--rb:${p.ring};--rbo:${p.on}" data-kind="${RKIND[PREF.who]||'ADULT'}"`;};
 function openPref(){
   openModal('บัตรของฉัน',`<div class="mh"><h2>บัตรของฉัน</h2><button class="x" id="pclose" aria-label="ปิด">${ICON.close}</button></div>
   <p class="msub">เลือกแล้วใช้ได้ทันที แอปจำไว้ในเครื่องนี้</p>
   <h3 id="who-h">ผู้โดยสาร</h3><div class="whogrid" role="radiogroup" aria-labelledby="who-h">`+WHO.map(([k,n,,d])=>`<label class="opt${PREF.who===k?' on':''}"><input type="radio" class="sr" name="who" value="${k}"${PREF.who===k?' checked':''}><span class="ot">${n}</span>${d?`<small>${d}</small>`:''}<span class="tick" aria-hidden="true">${ICON.check}</span></label>`).join('')+`</div>`+
   `<h3>จ่ายด้วย<small>เลือกได้หลายอย่าง แอปจะใช้แบบที่ถูกที่สุดในแต่ละช่วง</small></h3>`+PAYGROUPS.map(([h,s,ids])=>`<div class="pgrp"><div class="pg-h"><b>${h}</b><small>${s}</small></div><div class="wallet">`+ids.map(id=>{const c=CARDS.find(x=>x.id===id),on=!!PREF.cards[id];
-    return`<label class="pay${on?' on':''}"><input type="checkbox" class="sr" data-card="${id}"${on?' checked':''}><span class="art art-${id}" aria-hidden="true">${ART[id]}</span><span class="pc"><span class="nm">${c.short}</span><span class="use">${PAYUSE[id].map(([l,n])=>`<i data-l="${l}" style="--c:${PAL[l].ring}">${n}</i>`).join('')}</span></span><span class="tick" aria-hidden="true">${ICON.check}</span></label>`;}).join('')+`</div></div>`).join('')+
-  `  <details class="how"><summary>ราคาคิดอย่างไร${ICON.chev}</summary><p class="note">เว็บ BTS และ BEM ไม่ได้แยกราคา Rabbit หรือ EMV แอปจึงใช้ราคา “เติมเงิน” ของ BTS และราคา “บัตรโดยสาร” ของ MRT ${UI.otherNote}</p></details>
+    return`<label class="pay${on?' on':''}"><input type="checkbox" class="sr" data-card="${id}"${on?' checked':''}><span class="art art-${id}" aria-hidden="true"${id==='bts_stored'?rabbitStyle():''}>${ART[id]}</span><span class="pc"><span class="nm">${c.short}</span><span class="use">${PAYUSE[id].map(([l,n])=>`<i data-l="${l}" style="--c:${PAL[l].ring}">${n}</i>`).join('')}</span></span><span class="tick" aria-hidden="true">${ICON.check}</span></label>`;}).join('')+`</div></div>`).join('')+
+  `  <details class="how"><summary>ราคาคิดอย่างไร${ICON.chev}</summary><p class="note">Rabbit ใช้ราคา “เติมเงิน” จากเว็บ BTS ตามประเภทผู้โดยสาร (สีบัตร: ส้ม บุคคลทั่วไป เขียว นักเรียน ม่วง ผู้สูงอายุ) แมงมุม EMV ใช้ราคา “บัตรโดยสาร” จากเว็บ BEM ตามประเภทผู้โดยสาร (MRT เลิกใช้บัตร MRT แบบเดิมตั้งแต่ 1 มิ.ย. 2569) บัตรเครดิต / เดบิตแบบแตะจ่ายคิดราคาบุคคลทั่วไป ใช้ได้กับ MRT สายสีชมพู และสายสีเหลือง ส่วนสายสีเขียวและสายสีทองเริ่มรับตั้งแต่ 1 ม.ค. 2570 ${UI.otherNote}</p></details>
   <div class="mfoot"><button class="btn primary" id="pdone">เสร็จ</button></div>`);
   // update in place, so keyboard focus stays on the option just changed
   const sync=()=>mbox.querySelectorAll('.opt,.pay').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
-  mbox.querySelectorAll('input[name=who]').forEach(i=>i.onchange=()=>{PREF.who=i.value;savePref();sync();render();});
+  mbox.querySelectorAll('input[name=who]').forEach(i=>i.onchange=()=>{PREF.who=i.value;savePref();sync();render();
+    const rb=mbox.querySelector('.art-bts_stored'),p=payColor(CARDS[0]);rb.style.setProperty('--rb',p.ring);rb.style.setProperty('--rbo',p.on);rb.dataset.kind=RKIND[PREF.who]||'ADULT';});
   mbox.querySelectorAll('input[data-card]').forEach(i=>i.onchange=()=>{PREF.cards[i.dataset.card]=i.checked;savePref();sync();render();});
   $('#pdone').onclick=closeModal; $('#pclose').onclick=closeModal;
 }
@@ -547,19 +558,32 @@ addEventListener('keydown',e=>{
    iOS has no such prompt, so it shows the Share > Add to Home Screen steps ---------- */
 const isStandalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let installEvt=null;
-const canInstall=()=>!IS_TAURI&&!isStandalone()&&(!!installEvt||isIOS);
-function showInstall(){$('#install').hidden=!canInstall();}
+let installEvt=null, installing=false, dlPct=null;   // dlPct: how much of the app is stored for offline use, while it downloads
+const canInstall=()=>!IS_TAURI&&!isStandalone()&&(!!installEvt||isIOS||installing);
+// the menu's install button: a ring fills as the app downloads for offline use, with the percentage; after "install"
+// it spins until the phone says the app is installed (Android builds the app for a while: up to a minute or two)
+function showInstall(){
+  const b=$('#install'); b.hidden=!canInstall();
+  const dl=dlPct!=null&&dlPct<100;
+  b.classList.toggle('dl',dl); b.classList.toggle('busy',installing); b.style.setProperty('--pct',(dl?dlPct:100)+'%');
+  b.querySelector('.pct').textContent=installing?'':dl?dlPct+'%':'';
+  const say=installing?'กำลังติดตั้งแอป อาจใช้เวลา 1–2 นาที':dl?`ติดตั้งเป็นแอป (โหลดไว้ใช้ออฟไลน์แล้ว ${dlPct}%)`:'ติดตั้งเป็นแอป';
+  b.setAttribute('aria-label',say); b.title=say;
+}
+addEventListener('sw-progress',e=>{dlPct=e.detail;showInstall();});
 async function doInstall(){
-  if(installEvt){const e=installEvt;installEvt=null;e.prompt();await e.userChoice;showInstall();return;}   // a prompt can be shown once; the browser offers a new one later
+  if(installing)return;
+  if(installEvt){const e=installEvt;installEvt=null;e.prompt();const c=await e.userChoice;   // a prompt can be shown once; the browser offers a new one later
+    if(c&&c.outcome==='accepted'){installing=true;setTimeout(()=>{installing=false;showInstall();},180000);}
+    showInstall();return;}
   openModal('ติดตั้งแอป',`<div class="mh"><h2>ติดตั้งลง iPhone / iPad</h2><button class="x" id="iclose" aria-label="ปิด">${ICON.close}</button></div><p class="msub">iPhone ติดตั้งจากปุ่มนี้โดยตรงไม่ได้ ทำตามนี้ใน Safari</p>
    <ol class="ios-steps"><li>แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น)</li><li>เลื่อนลง แล้วเลือก <b>“เพิ่มไปยังหน้าจอโฮม”</b></li><li>แตะ <b>เพิ่ม</b> ไอคอน “Next Station” จะอยู่บนหน้าจอโฮม เปิดเต็มจอและใช้ได้แม้ไม่มีเน็ต</li></ol>
    <button class="btn primary" id="idone">เข้าใจแล้ว</button>`);
   $('#idone').onclick=closeModal; $('#iclose').onclick=closeModal;
 }
-$('#install').innerHTML=ICON.down; $('#install').onclick=doInstall; showInstall();
+$('#install').innerHTML=ICON.down+'<span class="pct" aria-hidden="true"></span>'; $('#install').onclick=doInstall; showInstall();
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;showInstall();});
-addEventListener('appinstalled',()=>{installEvt=null;showInstall();});
+addEventListener('appinstalled',()=>{installEvt=null;installing=false;showInstall();});
 
 /* ---------- layout bookkeeping ---------- */
 function layout(){

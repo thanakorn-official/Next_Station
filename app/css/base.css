@@ -87,3 +87,5 @@ kbd{display:inline-block;min-width:22px;padding:0 6px;border:1.5px solid var(--r
 .upd-bar i{display:block;width:40%;height:100%;border-radius:2px;background:var(--ink);animation:upd-run 1.1s ease-in-out infinite}
 @keyframes upd-run{from{translate:-100% 0}to{translate:250% 0}}
 @media (prefers-reduced-motion:reduce){.upd-bar i{animation:none;width:100%}}
+#upd.known .upd-bar i{width:var(--pct);animation:none;transition:width .3s}   /* the download's real progress, once known */
+#upd .upd-pct{font:600 13px/1 var(--display);font-variant-numeric:tabular-nums}

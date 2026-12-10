@@ -166,6 +166,9 @@ pub struct Cards {
     pub mrt_card: bool,
     #[serde(default)]
     pub mrt_token: bool,
+    /// a bank card (EMV contactless): the adult fare, on MRT and on the Pink and Yellow lines
+    #[serde(default)]
+    pub emv: bool,
 }
 
 /// What the user ticked in "บัตรของฉัน".
@@ -621,7 +624,14 @@ impl Net {
 
     /// Ways to pay one operator's part, as (card id, price). SRT and ARL: only the normal fare is known, so everyone
     /// pays that. BRT: cash, or a Rabbit card (students and seniors pay less with it).
-    fn options(op: &str, f: &Fare, pref: &Pref) -> Vec<(&'static str, i32)> {
+    /// Whether a bank card (EMV contactless) pays for a part: MRT, and of the BTS lines only Pink and Yellow (from 1 Jan
+    /// 2027 on Green and Gold too, not yet here), a part keeping to one of them.
+    fn emv_ok(&self, op: &str, a: &str, b: &str) -> bool {
+        let on = |id: &str, l: &str| self.station(id).is_some_and(|s| s.lines.iter().any(|x| x == l));
+        op == "MRT" || (op == "BTS" && ["4", "5"].iter().any(|l| on(a, l) && on(b, l)))
+    }
+
+    fn options(op: &str, f: &Fare, pref: &Pref, emv_ok: bool) -> Vec<(&'static str, i32)> {
         let (w, c) = (pref.who.as_str(), &pref.cards);
         let mut o = vec![];
         match op {
@@ -642,6 +652,7 @@ impl Net {
             }
             _ => {}
         }
+        if let (true, true, Some(v)) = (pref.cards.emv, emv_ok, f.adult) { o.push(("emv", v)); }
         o
     }
 
@@ -650,15 +661,16 @@ impl Net {
     pub fn price_for(&self, r: &FareResult, pref: &Pref) -> Price {
         let (mut parts, mut missing) = (vec![], vec![]);
         for l in r.legs.iter().filter(|l| l.from != l.to) {
-            let mut o = Self::options(&l.op, &l.f, pref);
+            let emv_ok = self.emv_ok(&l.op, &l.from, &l.to);
+            let mut o = Self::options(&l.op, &l.f, pref, emv_ok);
             let fallback = o.is_empty();
             if fallback {
-                let any = Pref { who: pref.who.clone(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true } };
-                o = Self::options(&l.op, &l.f, &any);
+                let any = Pref { who: pref.who.clone(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true, emv: false } };
+                o = Self::options(&l.op, &l.f, &any, emv_ok);
                 if o.is_empty() {
                     // no token for them (students on MRT): the adult one
-                    let adult = Pref { who: "adult".into(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true } };
-                    o = Self::options(&l.op, &l.f, &adult);
+                    let adult = Pref { who: "adult".into(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true, emv: false } };
+                    o = Self::options(&l.op, &l.f, &adult, emv_ok);
                 }
             }
             let Some(&first) = o.first() else { missing.push(l.op.clone()); continue };
@@ -691,7 +703,7 @@ mod tests {
     use super::*;
 
     fn pref(who: &str) -> Pref {
-        Pref { who: who.into(), cards: Cards { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false } }
+        Pref { who: who.into(), cards: Cards { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false, emv: false } }
     }
 
     fn ids(v: &[&str]) -> Option<Vec<String>> {

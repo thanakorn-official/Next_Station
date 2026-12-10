@@ -71,6 +71,17 @@ for (const [a, b, who, cards, want, ops] of cases) {
   ok(p.total === want && paid.join() === ops.join(), `${a}>${b} ${who}: app ${p.total} via ${paid.join('+')}, want ${want} via ${ops.join('+')}`);
 }
 
+// a bank card (EMV contactless): the adult fare on MRT and on the Pink and Yellow lines; not yet on Green or Gold,
+// where someone with only a bank card buys a single ticket
+const EMV = { emv: true };
+const emv = (a, b, who) => price(a, b, who, EMV).parts.map(x => `${x.op}:${x.card}:${x.price}${x.fallback ? '*' : ''}`).join(' ');
+const adult = (a, b) => price(a, b, 'adult', CARD).total;
+ok(emv('BL12', 'BL15', 'student') === `MRT:emv:${adult('BL12', 'BL15')}`, `EMV on MRT is the adult fare: ${emv('BL12', 'BL15', 'student')}`);
+ok(emv('PK01', 'PK10', 'senior') === `BTS:emv:${adult('PK01', 'PK10')}`, `EMV on the Pink line is the adult fare: ${emv('PK01', 'PK10', 'senior')}`);
+ok(emv('YL01', 'YL10', 'adult') === `BTS:emv:${adult('YL01', 'YL10')}`, `EMV on the Yellow line: ${emv('YL01', 'YL10', 'adult')}`);
+ok(/^BTS:bts_single:\d+\*$/.test(emv('N8', 'E4', 'adult')), `no EMV on the Green line yet: a single ticket (${emv('N8', 'E4', 'adult')})`);
+ok(/^BTS:bts_single:\d+\*$/.test(emv('N17', 'PK10', 'adult')) || emv('N17', 'PK10', 'adult').startsWith('BTS:bts_single'), `a part from Green onto Pink is not EMV (${emv('N17', 'PK10', 'adult')})`);
+
 for (const m of bad) console.log('FAIL', m);
 console.log(`${checks} fare checks (BTS: ${exact} pairs exact, ${summed} priced by line), ${fails} failed`);
 process.exit(fails ? 1 : 0);
