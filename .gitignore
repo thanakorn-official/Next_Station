@@ -6,6 +6,7 @@ tauri/dist/
 tauri/fare-core/tests/fixture.json
 __pycache__/
 assets/**
+social-content/**
 # scratch output of the tools (overlays, debug renders)
 **/out/
 # logs, local packages, editor/agent state

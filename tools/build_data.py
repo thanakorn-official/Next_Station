@@ -105,16 +105,20 @@ open(os.path.join(R,'app','js','data.js'),'w',encoding='utf8').write('window.DAT
 print(len(stations),'stations',len(bts),'bts pairs',len(mrt),'mrt pairs',len(srt),'srt',len(arl),'arl',len(brt),'brt pairs')
 
 # bump the service-worker cache version (a hash of every app file) so installed web apps pick up the change
+# and list every app file with a hash of its own, so the worker stores them all (the app then works offline, map
+# included) and, on an update, fetches only the files that changed
 def stamp_sw():
     import hashlib, re
-    app=os.path.join(R,'app'); h=hashlib.sha1()
+    app=os.path.join(R,'app'); h=hashlib.sha1(); files={}
     for d,_,fs in sorted(os.walk(app)):
         for f in sorted(fs):
-            p=os.path.join(d,f)
-            if os.path.relpath(p,app)=='sw.js': continue
-            h.update(os.path.relpath(p,app).replace(os.sep,'/').encode()); h.update(open(p,'rb').read())
+            p=os.path.join(d,f); rel=os.path.relpath(p,app).replace(os.sep,'/')
+            if rel=='sw.js': continue
+            b=open(p,'rb').read(); h.update(rel.encode()); h.update(b)
+            files[rel]=[hashlib.sha1(b).hexdigest()[:10],len(b)]
     sw=os.path.join(app,'sw.js'); t=open(sw,encoding='utf8').read()
     t=re.sub(r"const V='fare-[^']*';","const V='fare-%s';"%h.hexdigest()[:10],t)
+    t=re.sub(r"const FILES=.*?;\n","const FILES="+json.dumps(files,separators=(',',':')).replace('\\','\\\\')+";\n",t,count=1,flags=re.S)
     open(sw,'w',encoding='utf8').write(t)
     print('sw cache version', h.hexdigest()[:10])
 stamp_sw()

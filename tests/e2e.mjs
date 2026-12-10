@@ -160,7 +160,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await fare('BL21', 'PP11', 'adult', mine); if (!(await p.isVisible('.strip'))) await p.click('#more'); await p.waitForTimeout(250);
   ok((await p.$$eval('.og', g => g.map(x => x.querySelectorAll('.sn-s').length).join())) === '2' && (await text(p, '.og .sn-p')).includes('รวม 2 สาย'),
     'MRT Blue + Purple, paid as one fare, are framed together beside that fare', await p.$$eval('.og', g => g.length));
-  ok(await fare('YL12', 'N8', 'adult', mine) === '65' && /MRT/.test(await text(p, '#sbody')),
+  ok(await fare('YL12', 'N8', 'adult', mine) === '65' && (await info()).includes('MRT'),
     'Yellow -> Mo Chit goes through the MRT at Lat Phrao (no BTS track joins them)', await text(p, '.fare-n'));
   ok(await fare('N8', 'E4', 'adult', mine) && !(await info()).includes('แอปคำนวณเอง'), 'a fare from the BTS site carries no computed note');
   await fare('N17', 'PK16', 'adult', mine);

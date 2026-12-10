@@ -10,6 +10,7 @@ export const PREFS=[
   {who:'student',cards:{bts_stored:true, bts_single:true, mrt_card:true, mrt_token:true}},
   {who:'senior', cards:{bts_stored:false,bts_single:true, mrt_card:false,mrt_token:true}},
   {who:'child',  cards:{bts_stored:true, bts_single:false,mrt_card:true, mrt_token:false}},
+  {who:'student',cards:{bts_stored:false,bts_single:false,mrt_card:false,mrt_token:false,emv:true}},   // a bank card only
 ];
 // the other passengers, for whom a trip between systems may change at other interchanges
 export const WHO=['student','senior','child','single'];

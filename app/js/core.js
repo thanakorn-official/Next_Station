@@ -74,10 +74,15 @@ function createCore(D,CO,createRouter){
   }
   // ways to pay one operator's part, as [card id, price]. SRT and ARL: only the normal fare is known, so everyone
   // pays that. BRT: cash, or a Rabbit card (students and seniors pay less with it).
-  function optionsFor(op,f,pref){
+  // A bank card (EMV contactless) pays the adult fare, on MRT and, of the BTS lines, only on Pink and Yellow (from
+  // 1 Jan 2027 on Green and Gold too, not yet here); a part on one of those must keep to that one line.
+  const onLine=(id,l)=>ST[id]&&ST[id].lines.includes(l);
+  const emvOk=(op,a,b)=>op==='MRT'||(op==='BTS'&&['4','5'].some(l=>onLine(a,l)&&onLine(b,l)));
+  function optionsFor(op,f,pref,a,b){
     const o=[],w=pref.who,c=pref.cards;
     if(op==='BTS'){if(c.bts_stored&&f[w]!=null)o.push(['bts_stored',f[w]]);if(c.bts_single&&f.single!=null)o.push(['bts_single',f.single]);}
     else if(op==='MRT'){if(c.mrt_card&&f[w]!=null)o.push(['mrt_card',f[w]]);if(c.mrt_token&&f.tokenBy&&f.tokenBy[w]!=null)o.push(['mrt_token',f.tokenBy[w]]);}
+    if(c.emv&&f.adult!=null&&emvOk(op,a,b))o.push(['emv',f.adult]);
     else if(op==='BRT'){if(c.bts_stored&&f[w]!=null)o.push(['bts_stored',f[w]]);if(f.single!=null)o.push(['brt_cash',f.single]);}
     else if(op==='SRT'||op==='ARL'){if(f[w]!=null)o.push([op==='SRT'?'srt_fare':'arl_fare',f[w]]);}
     return o;
@@ -88,9 +93,9 @@ function createCore(D,CO,createRouter){
   function priceFor(r,pref){
     const parts=[],missing=[];
     (r.legs||[]).filter(l=>l.from!==l.to).forEach(l=>{
-      let o=optionsFor(l.op,l.f,pref); const fallback=!o.length;
-      if(fallback)o=optionsFor(l.op,l.f,{who:pref.who,cards:ANY});
-      if(fallback&&!o.length)o=optionsFor(l.op,l.f,{who:'adult',cards:ANY});   // no token for them (students on MRT): the adult one
+      let o=optionsFor(l.op,l.f,pref,l.from,l.to); const fallback=!o.length;
+      if(fallback)o=optionsFor(l.op,l.f,{who:pref.who,cards:ANY},l.from,l.to);
+      if(fallback&&!o.length)o=optionsFor(l.op,l.f,{who:'adult',cards:ANY},l.from,l.to);   // no token for them (students on MRT): the adult one
       if(!o.length){missing.push(l.op);return;}
       const b=o.reduce((x,y)=>y[1]<x[1]?y:x); parts.push({op:l.op,from:l.from,to:l.to,card:b[0],price:b[1],fallback});
     });

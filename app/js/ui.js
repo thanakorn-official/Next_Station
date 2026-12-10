@@ -112,7 +112,17 @@ const otherNote=srtArlNote+' '+brtNote;
 // build exists, cover the page with "updating", let the new offline cache install (it takes over at once), and reload,
 // so the app is never used on an old version while a new one is out. Offline or slow: carry on after 4 s.
 // A build found later on reloads the next time the page is hidden, so it never jumps under you.
+// how far the worker got storing the app (0-100), as a window event 'sw-progress'; 100 once it is all stored
+let swPct=null;
+if('serviceWorker' in navigator){
+  navigator.serviceWorker.addEventListener('message',e=>{const m=e.data||{};
+    if(m.type==='sw-progress')swPct=Math.min(100,Math.floor(m.done*100/Math.max(1,m.total)));
+    else if(m.type==='sw-ready')swPct=100; else return;
+    dispatchEvent(new CustomEvent('sw-progress',{detail:swPct}));});
+  navigator.serviceWorker.getRegistration().then(r=>{const w=r&&(r.installing||r.waiting);if(w)w.postMessage('sw-progress?');}).catch(()=>{});
+}
 function swReload(reg){
+  if(reg&&reg.installing)reg.installing.postMessage('sw-progress?');
   if(!('serviceWorker' in navigator)||!navigator.serviceWorker.controller)return;   // the first install needs no reload
   let shield=null, reloading=false;
   const reload=()=>{if(reloading)return;reloading=true;location.reload();};
@@ -121,14 +131,18 @@ function swReload(reg){
     document.addEventListener('visibilitychange',()=>{if(document.hidden)reload();},{once:true});
   });
   const show=()=>{if(shield)return;shield=document.createElement('div');shield.id='upd';shield.setAttribute('role','alert');
-    shield.innerHTML='<img src="img/icon-192.png" alt=""><b>กำลังอัปเดตแอป</b><span>มีเวอร์ชันใหม่ รอสักครู่ แอปจะเปิดใหม่เอง</span><i class="upd-bar"><i></i></i>';
+    shield.innerHTML='<img src="img/icon-192.png" alt=""><b>กำลังอัปเดตแอป</b><span>มีเวอร์ชันใหม่ รอสักครู่ แอปจะเปิดใหม่เอง</span><i class="upd-bar"><i></i></i><span class="upd-pct"></span>';
     document.body.appendChild(shield);};
+  // the bar shows how far the new build has downloaded; while it keeps coming, the page keeps waiting for it
+  let giveUp=0; const wait=()=>{clearTimeout(giveUp);giveUp=setTimeout(()=>hide(),20000);};
+  addEventListener('sw-progress',e=>{if(!shield)return;shield.classList.add('known');shield.style.setProperty('--pct',e.detail+'%');
+    shield.querySelector('.upd-pct').textContent=e.detail+'%';wait();});
   const hide=()=>{if(shield){shield.remove();shield=null;}};
   Promise.resolve(reg||navigator.serviceWorker.getRegistration()).then(r=>{
     if(!r)return;
     const waitFor=w=>{show();   // a newer build is installing: hold the page until it takes over (or give up after 20 s)
       w.addEventListener('statechange',()=>{if(w.state==='redundant')hide();});
-      setTimeout(hide,20000);};
+      w.postMessage('sw-progress?'); wait();};
     if(r.installing||r.waiting){waitFor(r.installing||r.waiting);return;}
     r.addEventListener('updatefound',()=>{if(r.installing&&performance.now()<15000)waitFor(r.installing);});
     Promise.race([r.update(),new Promise(ok=>setTimeout(ok,4000))]).catch(()=>{});
