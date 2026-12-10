@@ -22,6 +22,14 @@ const ICON={
   fit:svg('<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>'),
   arrow:svg('<path d="M5 12h14m-5-5 5 5-5 5"/>'),
   table:svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>'),
+  train:svg('<rect x="5" y="3.5" width="14" height="14" rx="3.5"/><path d="M5 11h14M8.5 21l2-3.5M15.5 21l-2-3.5"/><circle cx="8.8" cy="14.3" r=".6"/><circle cx="15.2" cy="14.3" r=".6"/>'),
+  pinpt:svg('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'),
+  coins:svg('<ellipse cx="9.5" cy="7" rx="5.5" ry="2.5"/><path d="M4 7v4c0 1.4 2.5 2.5 5.5 2.5S15 12.4 15 11V7"/><path d="M4 11v4c0 1.4 2.5 2.5 5.5 2.5M9 15.5h0"/><ellipse cx="15" cy="15" rx="5" ry="2.3"/><path d="M10 15v3c0 1.3 2.2 2.3 5 2.3s5-1 5-2.3v-3"/>'),
+  person:svg('<circle cx="12" cy="8" r="3.8"/><path d="M4.5 20.5c.8-4 3.8-6 7.5-6s6.7 2 7.5 6"/>'),
+  grad:svg('<path d="M2.5 9.5 12 5l9.5 4.5L12 14z"/><path d="M6.5 11.5v4.2c1.5 1.4 3.4 2.1 5.5 2.1s4-.7 5.5-2.1v-4.2M21.5 9.5v5"/>'),
+  senior:svg('<circle cx="11" cy="4.5" r="2"/><path d="M11 8.5 8.5 13l2.5 2v6M11 8.5l3 3.5 2.5-.5M11 15l-3 6"/><path d="M17.5 12v9"/>'),
+  ext:svg('<path d="M14 4.5h5.5V10M19.5 4.5 11 13M17 14v4.5a1.5 1.5 0 0 1-1.5 1.5h-10A1.5 1.5 0 0 1 4 18.5v-10A1.5 1.5 0 0 1 5.5 7H10"/>'),
+  right:svg('<path d="m9 5 7 7-7 7"/>'),
   map:svg('<path d="m9 4.5-5.5 2v13l5.5-2 6 2 5.5-2v-13l-5.5 2z"/><path d="M9 4.5v13M15 6.5v13"/>'),
 };
 
@@ -98,5 +106,31 @@ const srtArlNote='ราคาสายสีแดงและแอร์พ�
 const brtNote='BRT ราคา 15 บาทตลอดสาย นักเรียน นักศึกษา และผู้สูงอายุที่ใช้บัตร Rabbit จ่าย 11 บาท';
 const otherNote=srtArlNote+' '+brtNote;
 
-window.UI={$,svg,ICON,reduceMotion,shade,contrast,linePalette,INK,theme,codeBadge,esc,norm,thaiDate,sourceNote,srtArlNote,brtNote,otherNote};
+// Updates for the installed app (and the site): on every launch ask the server whether sw.js has changed. If a newer
+// build exists, cover the page with "updating", let the new offline cache install (it takes over at once), and reload,
+// so the app is never used on an old version while a new one is out. Offline or slow: carry on after 4 s.
+// A build found later on reloads the next time the page is hidden, so it never jumps under you.
+function swReload(reg){
+  if(!('serviceWorker' in navigator)||!navigator.serviceWorker.controller)return;   // the first install needs no reload
+  let shield=null, reloading=false;
+  const reload=()=>{if(reloading)return;reloading=true;location.reload();};
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{
+    if(shield||performance.now()<15000){reload();return;}
+    document.addEventListener('visibilitychange',()=>{if(document.hidden)reload();},{once:true});
+  });
+  const show=()=>{if(shield)return;shield=document.createElement('div');shield.id='upd';shield.setAttribute('role','alert');
+    shield.innerHTML='<img src="img/icon-192.png" alt=""><b>กำลังอัปเดตแอป</b><span>มีเวอร์ชันใหม่ รอสักครู่ แอปจะเปิดใหม่เอง</span><i class="upd-bar"><i></i></i>';
+    document.body.appendChild(shield);};
+  const hide=()=>{if(shield){shield.remove();shield=null;}};
+  Promise.resolve(reg||navigator.serviceWorker.getRegistration()).then(r=>{
+    if(!r)return;
+    const waitFor=w=>{show();   // a newer build is installing: hold the page until it takes over (or give up after 20 s)
+      w.addEventListener('statechange',()=>{if(w.state==='redundant')hide();});
+      setTimeout(hide,20000);};
+    if(r.installing||r.waiting){waitFor(r.installing||r.waiting);return;}
+    r.addEventListener('updatefound',()=>{if(r.installing&&performance.now()<15000)waitFor(r.installing);});
+    Promise.race([r.update(),new Promise(ok=>setTimeout(ok,4000))]).catch(()=>{});
+  });
+}
+window.UI={swReload,$,svg,ICON,reduceMotion,shade,contrast,linePalette,INK,theme,codeBadge,esc,norm,thaiDate,sourceNote,srtArlNote,brtNote,otherNote};
 })();

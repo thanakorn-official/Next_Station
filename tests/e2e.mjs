@@ -22,7 +22,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
 /* ---------- phone, light ---------- */
 {
   const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
-  ok((await text(p, '.guide li.now')).includes('แตะสถานีที่จะขึ้นรถ'), 'start: step 1 asks to tap the boarding station');
+  ok(!(await p.isVisible('#sheet')), 'start: no sheet on a phone until a station is picked');
   ok((await p.$eval('html', e => e.dataset.theme)) === 'light' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/light.webp', 'light theme follows the phone');
 
   // tap a station on the map
@@ -40,11 +40,11 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   // fares by passenger and card
   await trip(p, 'N8', 'BL26');
   await p.evaluate(() => window.__app.setPref('adult', { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false })); await p.waitForTimeout(250);
-  ok((await text(p, '.tk-price')) === '44', 'N8 -> BL26 adult fare is 44', await text(p, '.tk-price'));
+  ok((await text(p, '.fare-n')) === '44', 'N8 -> BL26 adult fare is 44', await text(p, '.fare-n'));
   await p.evaluate(() => window.__app.setPref('senior')); await p.waitForTimeout(250);
-  ok((await text(p, '.tk-price')) === '22', 'senior fare is 22', await text(p, '.tk-price'));
+  ok((await text(p, '.fare-n')) === '22', 'senior fare is 22', await text(p, '.fare-n'));
   await p.evaluate(() => window.__app.setPref('adult', { mrt_card: false, mrt_token: false })); await p.waitForTimeout(250);
-  ok((await text(p, '.tk-price')) === '—' && (await text(p, '.warnbox')).includes('MRT'), 'no MRT card: no price, and it says why', await text(p, '.warnbox'));
+  ok((await text(p, '.fare-n')) !== '—' && (await text(p, '.who-note')).includes('เหรียญ MRT'), 'no MRT card: the token fare is used, and it says so', await text(p, '.who'));
   await p.evaluate(() => window.__app.setPref('adult', { mrt_card: true })); await p.waitForTimeout(250);
 
   // route steps, per-system prices, transfers
@@ -52,18 +52,19 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   const strip = await text(p, '.strip');
   ok(strip.includes('สวนจตุจักร') && strip.includes('MRT 44'), 'route steps walk to Chatuchak Park and price the MRT part', strip.slice(0, 120));
   await trip(p, 'E1', 'BL10'); await p.click('#more'); await p.waitForTimeout(250);
-  ok((await text(p, '.meta')).includes('เปลี่ยนสาย 1 ครั้ง'), 'BTS -> MRT trip counts one change of trains', await text(p, '.meta'));
+  ok((await text(p, '.sum')).includes('เปลี่ยนสาย 1 ครั้ง'), 'BTS -> MRT trip counts one change of trains', await text(p, '.sum'));
   const parts = await p.$$eval('.box .fr .num', xs => xs.map(x => parseInt(x.innerText)));
-  ok(parts.length === 3 && parts[0] + parts[1] === parts[2] && String(parts[2]) === await text(p, '.tk-price'), 'per-system fares add up to the ticket', JSON.stringify(parts));
+  ok(parts.length === 3 && parts[0] + parts[1] === parts[2] && String(parts[2]) === await text(p, '.fare-n'), 'per-system fares add up to the ticket', JSON.stringify(parts));
   ok((await text(p, '#sbody')).includes('ไม่ใช่ราคาประกาศ'), 'combined BTS + MRT fare is labelled as not official');
 
   // swap, clear, recent trips
   await p.click('#swap'); await p.waitForTimeout(300);
   ok(JSON.stringify(await state(p)).includes('"A":"BL10","B":"E1"'), 'swap button swaps origin and destination');
   await p.click('[data-clr=A]'); await p.click('[data-clr=B]'); await p.waitForTimeout(300);
-  ok((await state(p)).A === null && await p.isVisible('.guide'), 'clearing both brings back the steps');
-  ok(await p.isVisible('.recent .rt'), 'recent trips are offered');
-  await p.click('.recent .rt'); await p.waitForTimeout(400);
+  ok((await state(p)).A === null && !(await p.isVisible('#sheet')), 'clearing both hides the sheet again');
+  await p.click('.row[data-slot=A] .tx'); await p.waitForTimeout(300);
+  ok(await p.isVisible('#sl .rt'), 'recent trips are offered in search');
+  await p.click('#sl .rt'); await p.waitForTimeout(400);
   ok((await state(p)).A === 'BL10' && (await state(p)).B === 'E1', 'tapping a recent trip loads it');
 
   // survives a reload
@@ -77,7 +78,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok(tiles.length > 0 && tiles.every(t => t[1] === 514) && tiles.some(t => t[0].includes('/light/2/')), 'zooming in loads sharp level-2 tiles', `${tiles.length} tiles`);
 
   // dark mode
-  await p.click('[data-clr=A]'); await p.click('#themebtn'); await p.waitForTimeout(1200);
+  await p.click('[data-clr=A]'); await p.click('#menubtn'); await p.waitForTimeout(400); await p.click('#themebtn'); await p.waitForTimeout(1200);
   ok((await p.$eval('html', e => e.dataset.theme)) === 'dark' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/dark.webp', 'theme button switches to the dark map');
   ok((await p.$$eval('#tiles img', xs => xs.every(x => x.getAttribute('src').includes('/dark/')))), 'tiles switch to dark too');
   ok((await p.evaluate(() => localStorage.getItem('theme'))) === 'dark', 'the choice is remembered');
@@ -115,7 +116,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok(/รวม \d ระบบ/.test(rangsit), 'a trip to the SRT Red Line is marked as adding systems', rangsit);
   const e4 = await p.$eval('#tres a[href*="to=E4"]', a => a.closest('tr').innerText.replace(/\s+/g, ' ')).catch(() => '');
   await p.goto(srv.url + '?from=N8&to=E4'); await p.waitForTimeout(500);
-  ok(e4.includes(await text(p, '.tk-price')), 'table price matches the map for Mo Chit to Asok', `${e4} / ${await text(p, '.tk-price')}`);
+  ok(e4.includes(await text(p, '.fare-n')), 'table price matches the map for Mo Chit to Asok', `${e4} / ${await text(p, '.fare-n')}`);
   await p.goto(srv.url + 'table.html?from=N8'); await p.waitForTimeout(400);
   await p.click('#wseg [data-w=senior]'); await p.waitForTimeout(150);
   const senior = await p.$eval('#tres a[href*="to=E4"]', a => a.closest('tr').querySelector('td').innerText).catch(() => '');
@@ -135,19 +136,19 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
 {
   const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
   const mine = { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false };
-  const fare = async (a, z, who, cards) => { await p.evaluate(([w, c]) => window.__app.setPref(w, c), [who, cards]); await trip(p, a, z); return text(p, '.tk-price'); };
-  ok(await fare('RN10', 'RN01', 'adult', mine) === '42', 'SRT Rangsit -> Krung Thep Aphiwat is 42 (fare table)', await text(p, '.tk-price'));
-  ok(await fare('A8', 'A1', 'adult', mine) === '45', 'ARL Phaya Thai -> Suvarnabhumi is 45', await text(p, '.tk-price'));
+  const fare = async (a, z, who, cards) => { await p.evaluate(([w, c]) => window.__app.setPref(w, c), [who, cards]); await trip(p, a, z); return text(p, '.fare-n'); };
+  ok(await fare('RN10', 'RN01', 'adult', mine) === '42', 'SRT Rangsit -> Krung Thep Aphiwat is 42 (fare table)', await text(p, '.fare-n'));
+  ok(await fare('A8', 'A1', 'adult', mine) === '45', 'ARL Phaya Thai -> Suvarnabhumi is 45', await text(p, '.fare-n'));
   const withRabbit = await fare('BRT01', 'BRT14', 'student', mine), cash = await fare('BRT01', 'BRT14', 'student', { bts_stored: false });
   ok(withRabbit === '11' && cash === '15', 'BRT is 11 for a student with Rabbit, 15 in cash', `${withRabbit} / ${cash}`);
   ok((await text(p, '.who')).includes('เงินสด'), 'the BRT cash fare says it is paid in cash', await text(p, '.who'));
   await fare('BRT05', 'BL10', 'adult', mine); await p.click('#more'); await p.waitForTimeout(250);
   const parts = await p.$$eval('.box .fr .num', xs => xs.map(x => parseInt(x.innerText))), strip = await text(p, '.strip');
-  ok(parts.length === 4 && parts[0] + parts[1] + parts[2] === parts[3] && String(parts[3]) === await text(p, '.tk-price') && /BRT.*BTS.*MRT/.test(strip),
+  ok(parts.length === 4 && parts[0] + parts[1] + parts[2] === parts[3] && String(parts[3]) === await text(p, '.fare-n') && /BRT.*BTS.*MRT/.test(strip),
     'BRT -> BTS -> MRT trip prices each system and adds them up', JSON.stringify(parts));
   ok((await text(p, '#sbody')).includes('BRT กับ BTS กับ MRT'), 'a three-system fare names the systems it adds');
   ok(await fare('YL12', 'N8', 'adult', mine) === '62' && (await text(p, '#sbody')).includes('แอปคำนวณเอง'),
-    'a BTS fare the site underpriced is the lines summed, and says so', await text(p, '.tk-price'));
+    'a BTS fare the site underpriced is the lines summed, and says so', await text(p, '.fare-n'));
   ok(await fare('N8', 'E4', 'adult', mine) && !(await text(p, '#sbody')).includes('แอปคำนวณเอง'), 'a fare from the BTS site carries no computed note');
   await fare('N17', 'PK16', 'adult', mine);
   ok((await text(p, '#sbody')).includes('ทางเดินเชื่อม'), 'Wat Phra Sri Mahathat on two BTS lines is a walk, not a ride', await text(p, '#sbody'));
@@ -173,7 +174,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok(await p.evaluate(() => document.activeElement.id === 'sq'), '"/" opens station search');
   await p.keyboard.type('อโศก'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
   ok((await state(p)).A === 'E4', 'arrow keys and Enter pick a search result');
-  await p.focus('#prefbtn'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  await p.click('#menubtn'); await p.waitForTimeout(400); await p.focus('#prefbtn'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => document.activeElement.id === 'mbox'), 'opening a dialog moves focus into it');
   await p.focus('input[value=senior]'); await p.keyboard.press('Space'); await p.waitForTimeout(150);
   ok(await p.evaluate(() => document.activeElement.value === 'senior' && document.querySelector('input[value=senior]').checked), 'changing an option keeps focus on it');

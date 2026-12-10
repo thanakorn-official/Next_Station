@@ -183,6 +183,8 @@ pub struct Part {
     pub to: String,
     pub card: String,
     pub price: i32,
+    /// no card the user picked works here, so the single ticket (BTS) or token (MRT) was used
+    pub fallback: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -579,14 +581,20 @@ impl Net {
         o
     }
 
-    /// Each operator leg uses the cheapest ticket the user holds.
+    /// Each operator leg uses the cheapest ticket the user holds. If none of their cards works on BTS or MRT,
+    /// they buy a single ticket (BTS) or a token (MRT) at the station, which anyone can.
     pub fn price_for(&self, r: &FareResult, pref: &Pref) -> Price {
         let (mut parts, mut missing) = (vec![], vec![]);
         for l in r.legs.iter().filter(|l| l.from != l.to) {
-            let o = Self::options(&l.op, &l.f, pref);
+            let mut o = Self::options(&l.op, &l.f, pref);
+            let fallback = o.is_empty();
+            if fallback {
+                let any = Pref { who: pref.who.clone(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true } };
+                o = Self::options(&l.op, &l.f, &any);
+            }
             let Some(&first) = o.first() else { missing.push(l.op.clone()); continue };
             let best = o.iter().skip(1).fold(first, |x, &y| if y.1 < x.1 { y } else { x });
-            parts.push(Part { op: l.op.clone(), from: l.from.clone(), to: l.to.clone(), card: best.0.into(), price: best.1 });
+            parts.push(Part { op: l.op.clone(), from: l.from.clone(), to: l.to.clone(), card: best.0.into(), price: best.1, fallback });
         }
         let total = if missing.is_empty() { Some(parts.iter().map(|p| p.price).sum()) } else { None };
         Price { parts, missing, total }

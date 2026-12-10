@@ -19,9 +19,9 @@ try {
   ok(rust.kind === 'cross' && rust.adult === 44, 'Rust plan for N8 -> BL26', JSON.stringify(rust));
   await p.evaluate(() => { sessionStorage.clear(); window.__app.setPref('adult', { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false }); });
   await p.evaluate(() => { window.__app.clear(); window.__app.pick('N8'); window.__app.pick('BL26'); }); await p.waitForTimeout(800);
-  ok((await p.innerText('.tk-price')) === '44', 'adult fare on the ticket', (await sheet(p)).slice(0, 80));
+  ok((await p.innerText('.fare-n')) === '44', 'adult fare on the ticket', (await sheet(p)).slice(0, 80));
   await p.evaluate(() => window.__app.setPref('senior')); await p.waitForTimeout(500);
-  ok((await p.innerText('.tk-price')) === '22', 'senior fare on the ticket');
+  ok((await p.innerText('.fare-n')) === '22', 'senior fare on the ticket');
   await p.evaluate(() => { window.__app.setPref('adult'); window.__app.clear(); window.__app.pick('N24'); window.__app.pick('S12'); }); await p.waitForTimeout(800);
   ok((await p.locator('#rsvg polyline').count()) > 0, 'route drawn on the map', `${await p.locator('#rsvg *').count()} svg elements`);
   ok(await p.evaluate(() => document.querySelector('#base').naturalWidth > 0), 'map picture loads in the app');
