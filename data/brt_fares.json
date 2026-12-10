@@ -1,0 +1,22 @@
+{
+  "source": "BRT สาทร-ราชพฤกษ์: 15 บาทตลอดสาย นักเรียน นักศึกษา และผู้สูงอายุที่ใช้บัตร Rabbit 11 บาท (ข้อมูลที่ได้รับ 2026-12-10)",
+  "notes": "Station order and names from the map, Sathorn to Ratchaphruek. The ids are the app's own (the map shows no station codes). Child fare: not given, so the flat fare.",
+  "lines": {"BRT": "BRT Sathorn - Ratchaphruek"},
+  "fare": {"adult": 15, "child": 15, "cash": 15, "rabbit": {"student": 11, "senior": 11}},
+  "stations": [
+    ["BRT01", "สาทร", "Sathorn", ["BRT"]],
+    ["BRT02", "อาคารสงเคราะห์", "Arkan Songkhro", ["BRT"]],
+    ["BRT03", "เทคนิคกรุงเทพ", "Technic Krungthep", ["BRT"]],
+    ["BRT04", "ถนนจันทน์เหนือ", "Thanon Chan Nuea", ["BRT"]],
+    ["BRT05", "ถนนจันทน์", "Thanon Chan", ["BRT"]],
+    ["BRT06", "ถนนจันทน์ใต้", "Thanon Chan Tai", ["BRT"]],
+    ["BRT07", "นราราม 3", "Nararam 3", ["BRT"]],
+    ["BRT08", "วัดด่าน", "Wat Dan", ["BRT"]],
+    ["BRT09", "วัดปริวาส", "Wat Pariwat", ["BRT"]],
+    ["BRT10", "วัดดอกไม้", "Wat Dokmai", ["BRT"]],
+    ["BRT11", "สะพานพระราม 9", "Rama IX Bridge", ["BRT"]],
+    ["BRT12", "เจริญราษฎร์", "Charoenrat", ["BRT"]],
+    ["BRT13", "สะพานพระราม 3", "Rama III Bridge", ["BRT"]],
+    ["BRT14", "ราชพฤกษ์", "Ratchaphruek", ["BRT"]]
+  ]
+}

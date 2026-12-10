@@ -1,7 +1,7 @@
 // Offline support for the installed web app (iOS + Android).
 // V is rewritten by tools/build_data.py with a hash of the app files, so a new build replaces the old cache.
 // FILES are stored at install; map tiles are cached the first time they are viewed.
-const V='fare-e1464c6899';
+const V='fare-780ae7de8b';
 const FILES=['./','index.html','table.html','manifest.webmanifest',
   'css/base.css','css/app.css','css/table.css',
   'js/data.js','js/coords.js','js/route.js','js/core.js','js/tiles.js','js/ui.js','js/app.js','js/table.js',

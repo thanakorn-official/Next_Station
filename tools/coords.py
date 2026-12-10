@@ -30,6 +30,15 @@ codes=['BL01','BL02','BL03','BL04','BL05','BL06','BL07','BL08','BL09','BL10','BL
 for c,p in zip(codes,blue): C[c]=p
 # Purple
 for c,p in zip(['PP%02d'%i for i in range(1,17)],[(48,452),(48,488),(70,521),(127,521),(183,521),(240,521),(296,521),(352,521),(409,521),(466,521),(542,517),(631,588),(674,630),(689.7,679.8),(688,740),(690,800)]): C[c]=p
+# SRT Red: Dark Red (RN) and Light Red (RW). The map draws Krung Thep Aphiwat as two markers (RN at x 824.1, RW at
+# x 810); the station sits between them. Rama VI Bridge (574,752) and Bang Kruai (512,815) are not open.
+for k,p in dict(RN10=(824.1,147.9),RN09=(824.1,188.1),RN08=(824.1,228.2),RN07=(824.1,268.3),RN06=(824,309),RN05=(824.1,425.7),RN04=(824.1,515.4),
+  RN03=(824.1,605.2),RN02=(824.1,702.1),RN01=(817,799),RW02=(677.9,738.6),RW05=(351.8,947.5),RW06=(302.8,947.5)).items(): C[k]=p
+# Airport Rail Link, A1 Suvarnabhumi .. A8 Phaya Thai
+put('A',[(1834.1,1060.8),(1755.4,974.6),(1676.6,974.6),(1617,975),(1319.5,974.6),(1181,975),(1072.2,974.6),(985,975)])
+# BRT, Sathorn .. Ratchaphruek
+put('BRT',[(1018,1282),(1028.9,1321.6),(1028.9,1358.3),(1028.9,1395.0),(1028.9,1431.7),(1028.9,1468.3),(1063.4,1505.0),(1080.7,1541.7),
+  (1053.2,1569.1),(1025.8,1596.6),(985.3,1585.6),(948.3,1548.6),(902.6,1502.4),(591.5,1449.9)],1,'%s%02d')
 S=1932.0
 if __name__=='__main__':
     st=json.loads(open(os.path.join(R,'app','js','data.js'),encoding='utf8').read().split('=',1)[1].strip().rstrip(';'))['stations']

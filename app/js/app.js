@@ -6,7 +6,7 @@ D.stations.forEach(s=>ST[s.id]=s);
 let PAL={};
 const code=id=>codeBadge(id,ST[id],PAL);
 const linePill=l=>`<span class="lp" style="background:${PAL[l].ring};color:${PAL[l].on}">${LN[l][0]}</span>`;
-const opOf=l=>(l==='BL'||l==='PP')?'MRT':'BTS';
+const opOf=l=>LN[l][3];
 
 /* ---------- fares + route: Rust (Tauri app) or core.js (web) ---------- */
 const CORE=createCore(D,CO);
@@ -20,14 +20,26 @@ async function computePlan(){
 
 /* ---------- my cards ---------- */
 const WHO=[['adult','บุคคลทั่วไป','ผู้ใหญ่',''],['student','นักเรียน / นักศึกษา','นักศึกษา','ลด 10% ตามเว็บ MRT'],['senior','ผู้สูงอายุ','ผู้สูงอายุ','ลด 50%'],['child','เด็ก','เด็ก','ราคาเด็กมีเฉพาะ MRT']];
-const CARDS=[['bts_stored','บัตรเติมเงิน BTS (Rabbit)','Rabbit','BTS ใช้ราคา “เติมเงิน”'],['bts_single','ตั๋วเที่ยวเดียว BTS','ตั๋วเที่ยวเดียว','BTS'],['mrt_card','บัตรโดยสาร MRT','บัตร MRT','MRT ใช้ราคา “บัตรโดยสาร”'],['mrt_token','เหรียญโดยสาร MRT','เหรียญ MRT','MRT']];
-const CARDNAME=Object.fromEntries(CARDS.map(c=>[c[0],c[1]])), CARDSHORT=Object.fromEntries(CARDS.map(c=>[c[0],c[2]]));
+// ways to pay: name in the fare breakdown, short name for the chip, and how it looks in the dialog
+// (kind: card, ticket or coin; a row per operator, in the operator's main line colour)
+const CARDS=[
+  {id:'bts_stored',name:'บัตรเติมเงิน Rabbit',short:'Rabbit',op:'BTS',label:'BTS และ BRT',kind:'card',title:'Rabbit',sub:'บัตรเติมเงิน'},
+  {id:'bts_single',name:'ตั๋วเที่ยวเดียว BTS',short:'ตั๋วเที่ยวเดียว',op:'BTS',kind:'ticket',title:'ตั๋วเที่ยวเดียว',sub:'ซื้อที่สถานี'},
+  {id:'mrt_card',name:'บัตรโดยสาร MRT',short:'บัตร MRT',op:'MRT',kind:'card',title:'บัตร MRT',sub:'บัตรเติมเงิน'},
+  {id:'mrt_token',name:'เหรียญโดยสาร MRT',short:'เหรียญ MRT',op:'MRT',kind:'coin',title:'เหรียญ',sub:'ซื้อที่สถานี'}];
+const OPLINE={BTS:'1',MRT:'BL'};
+// the other ways a part of a trip is paid, which need no choice: SRT and ARL at their normal fare, BRT in cash
+const OTHERPAY=[['srt_fare','ราคาปกติ','ตั๋วสายสีแดง'],['arl_fare','ราคาปกติ','ตั๋ว ARL'],['brt_cash','เงินสด','เงินสด BRT']];
+const CARDNAME=Object.fromEntries([...CARDS.map(c=>[c.id,c.name]),...OTHERPAY.map(([k,n])=>[k,n])]);
+const CARDSHORT=Object.fromEntries([...CARDS.map(c=>[c.id,c.short]),...OTHERPAY.map(([k,,s])=>[k,s])]);
 let PREF={who:'adult',cards:{bts_stored:true,bts_single:false,mrt_card:true,mrt_token:false}};
 try{const sv=JSON.parse(localStorage.getItem('fare-pref')||'null');if(sv){PREF.who=sv.who||PREF.who;Object.assign(PREF.cards,sv.cards||{});}}catch(e){}
 const savePref=()=>{try{localStorage.setItem('fare-pref',JSON.stringify(PREF));}catch(e){}};
 const who=()=>WHO.find(w=>w[0]===PREF.who);
-const cardsShort=()=>CARDS.filter(c=>PREF.cards[c[0]]).map(c=>c[2]).join(' + ')||'ยังไม่ได้เลือกบัตร';
+const cardsShort=()=>CARDS.filter(c=>PREF.cards[c.id]).map(c=>c.short).join(' + ')||'ยังไม่ได้เลือกบัตร';
 
+// run when the phone has nothing else to do
+const idle=window.requestIdleCallback?(f,o)=>window.requestIdleCallback(f,o):f=>setTimeout(f,400), unidle=id=>(window.cancelIdleCallback||clearTimeout)(id);
 /* ---------- state ---------- */
 let A=null,B=null,expanded=false,ready=false;
 
@@ -48,6 +60,10 @@ $('#mapretry').onclick=()=>{const u=base.getAttribute('src');base.removeAttribut
 function placeMsg(){const f=freeRect();mapmsg.style.left=(f.x0+f.x1)/2+'px';mapmsg.style.top=(f.y0+f.y1)/2+'px';}
 
 theme.on(d=>{PAL=linePalette(LN,d);setMapSrc(d);updateTiles();});
+const decoded=im=>im.decode?im.decode().catch(()=>{}):Promise.resolve();
+theme.wait(()=>Promise.all([decoded(base),...freshTiles.map(decoded)]));
+let other=null;   // the other theme's map picture, fetched and decoded early so switching does not wait for it
+idle(()=>{other=new Image();other.src=theme.dark()?'map/light.webp':'map/dark.webp';decoded(other);},{timeout:5000});
 theme.button($('#themebtn'));
 theme.on(()=>{if(ready)render();});
 
@@ -71,8 +87,9 @@ function tileLevel(){   // how many device pixels a map unit covers decides whic
   TL.levels.forEach((l,i)=>{if(d>have*1.25){z=i+1;have=TL.size*l.n/W;}});
   return z;
 }
+let freshTiles=[];   // the tiles the last update asked for, which a theme cross-fade waits on
 function updateTiles(){
-  const z=tileLevel(), th=theme.dark()?'dark':'light', want=new Set();
+  const added=[], z=tileLevel(), th=theme.dark()?'dark':'light', want=new Set();
   if(z){
     const L=TL.levels[z-1], n=L.n, ts=W/n, pad=ts/2;
     const x0=-tx/s-pad, y0=-ty/s-pad, x1=(innerWidth-tx)/s+pad, y1=(innerHeight-ty)/s+pad;
@@ -87,15 +104,16 @@ function updateTiles(){
     const p=k.split('/'), [j,i]=p[2].split('-').map(Number), ts=W/TL.levels[p[1]-1].n, sz=ts*(TL.size+TL.bleed)/TL.size;
     const im=new Image(); im.alt=''; im.draggable=false; im.decoding='async';
     im.style.cssText=`left:${i*ts}px;top:${j*ts}px;width:${sz}px;height:${sz}px`;
-    im.src=`map/tiles/${k}.webp`; tileBox.appendChild(im); shown.set(k,im);
+    im.src=`map/tiles/${k}.webp`; tileBox.appendChild(im); shown.set(k,im); added.push(im);
   }
+  freshTiles=added;
 }
 const queueTiles=()=>{clearTimeout(tileTimer);tileTimer=setTimeout(updateTiles,120);};
 function zoomAt(cx,cy,ns){ns=clampS(ns);tx=cx-(cx-tx)*(ns/s);ty=cy-(cy-ty)*(ns/s);s=ns;apply();}
 const wide=()=>innerWidth>=900;
 function freeRect(){   // the part of the screen not covered by the panels or the zoom buttons
   const t=$('#top').getBoundingClientRect(), sh=$('#sheet').getBoundingClientRect();
-  if(wide())return{x0:Math.max(t.right,sh.right)+24,y0:24,x1:innerWidth-90,y1:innerHeight-24};
+  if(wide())return{x0:Math.max(t.right,sh.right)+24,y0:$('.chips').getBoundingClientRect().bottom+16,x1:innerWidth-90,y1:innerHeight-24};
   return{x0:20,y0:t.bottom+14,x1:innerWidth-($('#ctl').classList.contains('hide')?20:70),y1:Math.max(t.bottom+80,sh.top-14)};
 }
 function centerOn(wx,wy,ns){if(ns)s=clampS(ns);const f=freeRect();tx=(f.x0+f.x1)/2-wx*s;ty=(f.y0+f.y1)/2-wy*s;apply();}
@@ -254,6 +272,7 @@ function stripHtml(rt,pf){
 const TYPES=[['บุคคลทั่วไป','adult'],['นักเรียน / นักศึกษา','student'],['ผู้สูงอายุ','senior'],['เด็ก','child'],['ตั๋วเที่ยวเดียว / เหรียญ','single']];
 function renderSheet(fresh){
   const body=$('#sbody'), grab=$('#grab');
+  renderFold();
   grab.disabled=!(A&&B); grab.setAttribute('aria-expanded',String(!!(A&&B)&&expanded));
   if(!(A&&B)){
     body.innerHTML=guideHtml();
@@ -264,7 +283,8 @@ function renderSheet(fresh){
     $('#retry').onclick=()=>render(); return;
   }
   const r=PLAN.fare, rt=PLAN.route, pf=PLAN.price, t=r.total||{}, missing=r.kind==='missing';
-  const walkOnly=r.kind==='cross'&&r.legs.every(l=>l.from===l.to);   // e.g. Mo Chit <-> Chatuchak Park
+  const walkOnly=(r.kind==='cross'&&r.legs.every(l=>l.from===l.to))   // e.g. Mo Chit <-> Chatuchak Park
+    ||(r.kind==='direct'&&t.adult===0&&t.stops===0&&!!rt&&rt.legs.every(l=>l.walk));   // one station on two BTS lines, e.g. Krung Thon Buri
   const price=missing?null:pf.total;
   const ticket=`<div class="ticket${fresh?' new':''}"><div class="tk-route" style="--stub:${rt?stubBg(rt):'var(--ink-2)'}">`+
     `<div class="tk-stop a"><span class="mk a"></span><span class="tk-name">${A.th} ${code(A.id)}</span></div>`+
@@ -276,23 +296,55 @@ function renderSheet(fresh){
   if(missing) warn=`<div class="warnbox">ยังไม่มีข้อมูลราคาของคู่สถานีนี้ ข้อมูลยังเก็บไม่ครบ</div>`;
   else if(walkOnly) warn=`<div class="info">สองสถานีนี้มีทางเดินเชื่อมถึงกัน ไม่ต้องนั่งรถไฟ</div>`;
   else if(price==null) warn=`<div class="warnbox">บัตรที่เลือกไว้ใช้กับ ${[...new Set(pf.missing)].join(' และ ')} ไม่ได้ กด “เปลี่ยนบัตร” เพื่อเลือกบัตรที่มี</div>`;
+  if(!missing&&!walkOnly&&t.est) warn+=`<div class="info">ราคา BTS ช่วงนี้แอปคำนวณเอง โดยบวกราคาของแต่ละสาย เพราะเว็บ BTS ไม่มีราคาคู่นี้ หรือให้ราคาที่ไม่ได้รวมค่าสายสีเหลือง</div>`;
   if(!missing&&!walkOnly){const used=[...new Set(pf.parts.map(x=>CARDSHORT[x.card]))].join(' + ');
     whoRow=`<div class="who"><span>ราคา${who()[1]}${used?` จ่ายด้วย ${used}`:''}</span><button class="link" id="prefl">เปลี่ยนบัตร</button></div>`;}
   const more=`<button class="btn" id="more" aria-expanded="${expanded}" aria-controls="sbody">${expanded?'ซ่อนวิธีเดินทาง':'ดูวิธีเดินทาง'}${ICON.chev}</button>`;
-  let details='';
-  if(expanded){
+  const detailsHtml=()=>{let details='';
     details+=`<h4>วิธีเดินทาง</h4>`+(rt?stripHtml(rt,missing?null:pf):'');
     if(!missing){
       if(pf.parts.length>1)details+=`<h4>ค่าโดยสารแต่ละช่วง</h4><div class="box">${pf.parts.map(x=>`<div class="fr"><span><b>${x.op}</b> ${ST[x.from].th} ถึง ${ST[x.to].th}<small>${CARDNAME[x.card]}</small></span><span class="num">${x.price} บาท</span></div>`).join('')}<div class="fr tot"><span>รวม</span><span class="num">${pf.total!=null?pf.total+' บาท':'—'}</span></div></div>`;
-      if(r.kind==='cross'&&pf.parts.length>1)details+=`<div class="warnbox">ราคานี้คือ BTS กับ MRT รวมกัน (เปลี่ยนระบบที่ ${r.via}) ไม่ใช่ราคาประกาศของผู้ให้บริการ</div>`;
+      if(r.kind==='cross'&&pf.parts.length>1)details+=`<div class="warnbox">ราคานี้คือ ${[...new Set(pf.parts.map(x=>x.op))].join(' กับ ')} รวมกัน (เปลี่ยนระบบที่ ${r.via.join(' และ ')}) ไม่ใช่ราคาประกาศของผู้ให้บริการ</div>`;
       details+=`<h4>ราคาทุกประเภท</h4><div class="types">${TYPES.map(([n,k])=>`<div class="ty${k===PREF.who?' on':''}"><span>${n}</span><b>${t[k]==null?'—':t[k]}</b></div>`).join('')}</div>`;
     }
-    details+=`<p class="note">${A.op==='BTS'&&r.kind==='direct'?'BTS ไม่มีราคาเด็ก ':''}เส้นทางที่แสดงเป็นการประมาณ บางคู่สถานีผู้ให้บริการอาจคิดราคาจากเส้นทางอื่น ${sourceNote(D)} ทั้งสองเว็บไม่ได้แยกราคา Rabbit กับ EMV <a href="table.html?from=${A.id}">ดูราคาจาก${A.th}ไปทุกสถานี</a></p>`;
-  }
-  body.innerHTML=ticket+warn+meta+whoRow+more+details;
+    // where the prices of the systems ridden come from
+    const rode=new Set((r.legs||[]).filter(l=>l.from!==l.to).map(l=>l.op)); if(!rode.size){rode.add(A.op);rode.add(B.op);}
+    const src=[...(rode.has('BTS')||rode.has('MRT')?[`${sourceNote(D)} ทั้งสองเว็บไม่ได้แยกราคา Rabbit กับ EMV`]:[]),...(rode.has('SRT')||rode.has('ARL')?[UI.srtArlNote]:[]),...(rode.has('BRT')?[UI.brtNote]:[])];
+    details+=`<p class="note">${A.op==='BTS'&&r.kind==='direct'?'BTS ไม่มีราคาเด็ก ':''}เส้นทางที่แสดงเป็นการประมาณ บางคู่สถานีผู้ให้บริการอาจคิดราคาจากเส้นทางอื่น ${src.join(' ')} <a href="table.html?from=${A.id}">ดูราคาจาก${A.th}ไปทุกสถานี</a></p>`;
+    return details;};
+  body.innerHTML=ticket+warn+meta+whoRow+more+(expanded?detailsHtml():'');
+  if(!expanded)warmLater(detailsHtml);
   $('#more').onclick=toggleExpand; const pl=$('#prefl'); if(pl)pl.onclick=openPref;
 }
-function toggleExpand(){if(!(A&&B&&PLAN))return;expanded=!expanded;renderSheet(false);save();layout();}
+/* The first time a block of Thai text is shown, the browser shapes every word (about 0.1 s on a phone),
+   which made the first "ดูวิธีเดินทาง" stall. Lay the hidden details out once while the phone is idle. */
+let warmId=0;
+function warmLater(make){unidle(warmId);warmId=idle(()=>{if(expanded||!PLAN)return;
+  const w=document.createElement('div');w.className='warm';w.setAttribute('aria-hidden','true');w.innerHTML=make();
+  $('#sbody').append(w);void w.offsetHeight;w.remove();},{timeout:3000});}
+/* the sheet slides to its new size, moving only by transform so it stays smooth on phones */
+function slideSheet(change){
+  const sh=$('#sheet'); if(UI.reduceMotion()||!sh.animate){change();return;}
+  const t0=sh.getBoundingClientRect().top; sh.getAnimations().forEach(a=>a.cancel());
+  change(); const d=t0-sh.getBoundingClientRect().top; if(Math.abs(d)<2)return;
+  const o={duration:300,easing:'cubic-bezier(.2,.8,.2,1)'};
+  if(d>0){sh.animate([{transform:`translateY(${d}px)`},{transform:'none'}],o);return;}   // grew: rise from where it was
+  // shrank: fall from where it was; a strip below covers the gap, clipped to the sheet's resting edge
+  const g=-d; sh.style.setProperty('--ext',g+'px'); sh.classList.add('sliding');
+  const a=sh.animate([{transform:`translateY(${-g}px)`,clipPath:`inset(-48px -48px ${-g}px -48px)`},{transform:'none',clipPath:'inset(-48px -48px 0px -48px)'}],o);
+  const end=()=>sh.classList.remove('sliding'); a.finished.then(end,end);
+}
+/* wide screens: the fare card folds to one bar so the map has the room */
+let folded=false; try{folded=localStorage.getItem('sheet-folded')==='1';}catch(e){}
+function renderFold(){
+  const f=$('#fold'), both=!!(A&&B), price=both&&PLAN&&PLAN.fare.kind!=='missing'?PLAN.price.total:null;
+  $('#sheet').classList.toggle('folded',folded);
+  f.setAttribute('aria-expanded',String(!folded));
+  f.setAttribute('aria-label',(folded?'แสดง':'ย่อ')+'การ์ดค่าโดยสาร');
+  f.innerHTML=`<span class="ft">${folded&&both?`${A.th} ถึง ${B.th}`:'ค่าโดยสาร'}</span>${folded&&price!=null?`<span class="fp">${price} บาท</span>`:''}${ICON.chev}`;
+}
+$('#fold').onclick=()=>{folded=!folded;try{localStorage.setItem('sheet-folded',folded?'1':'0');}catch(e){}slideSheet(renderFold);layout();};
+function toggleExpand(){if(!(A&&B&&PLAN))return;expanded=!expanded;slideSheet(()=>renderSheet(false));save();layout();}
 /* the handle: tap or swipe up/down */
 const grab=$('#grab'); let gy=null;
 grab.addEventListener('pointerdown',e=>{gy=e.clientY;try{grab.setPointerCapture(e.pointerId);}catch(_){}});
@@ -390,17 +442,21 @@ function openPref(){
   openModal('บัตรของฉัน',`<div class="mh"><h2>บัตรของฉัน</h2><button class="x" id="pclose" aria-label="ปิด">${ICON.close}</button></div>
   <p class="msub">แอปจะคิดค่าโดยสารตามที่เลือก และจำไว้ในเครื่องนี้</p>
   <h3>ผู้โดยสาร</h3>`+WHO.map(([k,n,,d])=>`<label class="opt${PREF.who===k?' on':''}"><input type="radio" name="who" value="${k}"${PREF.who===k?' checked':''}><span>${n}${d?`<small>${d}</small>`:''}</span></label>`).join('')+
-  `<h3>บัตรที่มี<small>เลือกได้หลายใบ ถ้ามีหลายใบ แอปจะใช้ใบที่ถูกที่สุด</small></h3>`+CARDS.map(([k,n,,d])=>`<label class="opt${PREF.cards[k]?' on':''}"><input type="checkbox" data-card="${k}"${PREF.cards[k]?' checked':''}><span>${n}<small>${d}</small></span></label>`).join('')+
+  `<h3>จ่ายด้วย<small>เลือกได้หลายอย่าง แอปจะใช้แบบที่ถูกที่สุดในแต่ละช่วง</small></h3><div class="wallet">`+CARDS.map(c=>{const p=PAL[OPLINE[c.op]],on=!!PREF.cards[c.id];
+    return`<label class="pay${on?' on':''}" data-kind="${c.kind}" style="--c:${p.ring};--on:${p.on}"><input type="checkbox" class="sr" data-card="${c.id}"${on?' checked':''}><span class="face"><span class="op">${c.label||c.op}</span> <span class="nm">${c.title}</span> <span class="sub">${c.sub}</span></span><span class="tick" aria-hidden="true">${ICON.check}</span></label>`;}).join('')+`</div>`+
   `<h3>หน้าจอ</h3><div class="seg" role="radiogroup" aria-label="โหมดสี">${[['auto','ตามเครื่อง'],['light','สว่าง'],['dark','มืด']].map(([k,n])=>`<button role="radio" aria-checked="${theme.mode===k}" data-th="${k}" class="${theme.mode===k?'on':''}">${n}</button>`).join('')}</div>
-  <p class="note">เว็บ BTS และ BEM ไม่ได้แยกราคา Rabbit หรือ EMV แอปจึงใช้ราคา “เติมเงิน” ของ BTS และราคา “บัตรโดยสาร” ของ MRT</p><button class="btn primary" id="pdone">เสร็จ</button>`);
+  <p class="note">เว็บ BTS และ BEM ไม่ได้แยกราคา Rabbit หรือ EMV แอปจึงใช้ราคา “เติมเงิน” ของ BTS และราคา “บัตรโดยสาร” ของ MRT ${UI.otherNote}</p><button class="btn primary" id="pdone">เสร็จ</button>`);
   // update in place, so keyboard focus stays on the option just changed
-  const sync=()=>mbox.querySelectorAll('.opt').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
+  const sync=()=>mbox.querySelectorAll('.opt,.pay').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
   mbox.querySelectorAll('input[name=who]').forEach(i=>i.onchange=()=>{PREF.who=i.value;savePref();sync();render();});
   mbox.querySelectorAll('input[data-card]').forEach(i=>i.onchange=()=>{PREF.cards[i.dataset.card]=i.checked;savePref();sync();render();});
   mbox.querySelectorAll('[data-th]').forEach(b=>b.onclick=()=>{theme.set(b.dataset.th);
     mbox.querySelectorAll('[data-th]').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on));});});
   $('#pdone').onclick=closeModal; $('#pclose').onclick=closeModal;
 }
+// line colours change with the theme, also while the dialog is open
+theme.on(()=>mbox.querySelectorAll('.pay').forEach(l=>{const c=CARDS.find(x=>x.id===l.querySelector('input').dataset.card),p=PAL[OPLINE[c.op]];
+  l.style.setProperty('--c',p.ring);l.style.setProperty('--on',p.on);}));
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
 $('#prefbtn').onclick=openPref;
 addEventListener('keydown',e=>{

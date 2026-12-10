@@ -1,0 +1,25 @@
+{
+  "source": "ตารางค่าโดยสารแอร์พอร์ต เรล ลิงก์ (ภาพตารางที่ได้รับ 2026-12-10) ราคาปกติ",
+  "notes": "fares[i][j] = baht from stations[i] to stations[j]: 15 for the next station, then 5 more for each further station (45 end to end).",
+  "lines": {"ARL": "Airport Rail Link"},
+  "stations": [
+    ["A8", "พญาไท", "Phaya Thai", ["ARL"]],
+    ["A7", "ราชปรารภ", "Ratchaprarop", ["ARL"]],
+    ["A6", "มักกะสัน", "Makkasan", ["ARL"]],
+    ["A5", "รามคำแหง", "Ramkhamhaeng", ["ARL"]],
+    ["A4", "หัวหมาก", "Hua Mak", ["ARL"]],
+    ["A3", "บ้านทับช้าง", "Ban Thap Chang", ["ARL"]],
+    ["A2", "ลาดกระบัง", "Lat Krabang", ["ARL"]],
+    ["A1", "สุวรรณภูมิ", "Suvarnabhumi", ["ARL"]]
+  ],
+  "fares": [
+    [15, 15, 20, 25, 30, 35, 40, 45],
+    [15, 15, 15, 20, 25, 30, 35, 40],
+    [20, 15, 15, 15, 20, 25, 30, 35],
+    [25, 20, 15, 15, 15, 20, 25, 30],
+    [30, 25, 20, 15, 15, 15, 20, 25],
+    [35, 30, 25, 20, 15, 15, 15, 20],
+    [40, 35, 30, 25, 20, 15, 15, 15],
+    [45, 40, 35, 30, 25, 20, 15, 15]
+  ]
+}

@@ -25,7 +25,7 @@ const trip = (a, z) => p => p.evaluate(([a, z]) => { window.__app.pick(a); windo
 await shot('phone-start', { ...phone, colorScheme: 'light' }, async () => {});
 await shot('phone-fare', { ...phone, colorScheme: 'light' }, trip('N8', 'BL26'));
 await shot('phone-route', { ...phone, colorScheme: 'light' }, async p => { await trip('E15', 'BL10')(p); await p.waitForTimeout(400); await p.click('#more'); });
-await shot('phone-dark-route', { ...phone, colorScheme: 'dark' }, async p => { await trip('PK01', 'YL23')(p); await p.waitForTimeout(400); await p.click('#more'); });
+await shot('phone-dark-route', { ...phone, colorScheme: 'dark' }, async p => { await trip('BRT05', 'BL10')(p); await p.waitForTimeout(400); await p.click('#more'); });
 await shot('phone-cards', { ...phone, colorScheme: 'light' }, p => p.click('#prefbtn'));
 await shot('phone-search', { ...phone, colorScheme: 'dark' }, async p => { await p.click('#srch'); await p.fill('#sq', 'สยาม'); });
 await shot('phone-table', { ...phone, colorScheme: 'light' }, p => p.goto(srv.url + 'table.html?from=CEN'));

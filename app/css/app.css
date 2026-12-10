@@ -63,7 +63,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .chip{display:inline-flex;align-items:center;gap:7px;min-height:40px;min-width:0;padding:0 14px;border:0;border-radius:999px;background:var(--surface);color:var(--ink);box-shadow:var(--shadow);font-size:14.5px;white-space:nowrap}
 .chip .i{width:18px;height:18px}
 .chip span{overflow:hidden;text-overflow:ellipsis}
-#themebtn{margin-left:auto;width:40px;padding:0;justify-content:center;flex:none}
+#themebtn{margin-left:auto}
 #top.compact .chips{display:none}
 
 /* ---------- map controls ---------- */
@@ -77,6 +77,9 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 #sheet{position:fixed;z-index:25;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;background:var(--surface);border-radius:22px 22px 0 0;box-shadow:var(--sheet-shadow);max-height:84vh;display:flex;flex-direction:column}
 #grab{flex:none;display:block;width:100%;border:0;background:none;padding:10px 0 6px;touch-action:none}
 #grab:disabled{cursor:default}
+#fold{display:none}
+#sheet.sliding::after{content:"";position:absolute;left:0;right:0;top:100%;height:var(--ext,0px);background:var(--surface)}
+#sbody .warm{position:absolute;left:18px;right:18px;top:0;visibility:hidden;pointer-events:none}
 #grab i{display:block;width:44px;height:5px;border-radius:3px;background:var(--rule);margin:0 auto}
 #sbody{padding:2px 18px calc(16px + var(--safe-b));overflow:auto;overscroll-behavior:contain}
 
@@ -194,6 +197,29 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .opt input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--primary)}
 .opt small{display:block;font-size:13.5px;color:var(--ink-2)}
 .opt.on{border-color:var(--ink)}
+/* ways to pay: cards look like cards, the single ticket like a ticket, the MRT token like a coin;
+   one row per operator, filled with its line colour when chosen */
+.wallet{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.pay{position:relative;display:block;aspect-ratio:1.586;color:var(--ink-2);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pay .face{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:9px 12px 10px;border-radius:12px;background-color:var(--sunken);transition:background-color .2s,color .2s,scale .12s var(--ease)}
+.pay.on .face{background-color:var(--c);color:var(--on)}
+.pay:active .face{scale:.97}
+.pay:has(:focus-visible) .face{outline:3px solid var(--focus);outline-offset:2px}
+.pay .op{position:absolute;top:9px;left:12px;font:600 13px/1.3 var(--display)}
+.pay .nm{font:600 16px/1.3 var(--display);color:var(--ink)}
+.pay.on .nm{color:inherit}
+.pay .sub{font-size:12.5px;line-height:1.4}
+.pay .tick{position:absolute;top:8px;right:8px;display:grid;place-items:center;width:22px;height:22px;border:2px solid;border-radius:50%;opacity:.7;transition:background-color .2s,border-color .2s,opacity .2s}
+.pay.on .tick{opacity:1;border-color:var(--on);background:var(--on);color:var(--c)}
+.pay .tick .i{width:14px;height:14px;stroke-width:3.2;opacity:0;scale:.4;transition:opacity .15s,scale .2s var(--ease)}
+.pay.on .tick .i{opacity:1;scale:1}
+.pay[data-kind=ticket] .face{background-image:radial-gradient(circle at 0 50%,var(--surface) 7px,#0000 7.5px),radial-gradient(circle at 100% 50%,var(--surface) 7px,#0000 7.5px)}   /* the notches */
+.pay[data-kind=coin]{width:63.05%;aspect-ratio:1;justify-self:center}   /* as tall as the card beside it */
+.pay[data-kind=coin] .face{align-items:center;justify-content:center;padding:0 8px;border-radius:50%;text-align:center}
+.pay[data-kind=coin] .face::before{content:"";position:absolute;inset:6%;border:1.5px solid;border-radius:50%;opacity:.35}   /* the rim */
+.pay[data-kind=coin] .op{position:static}
+.pay[data-kind=coin] .tick{top:4%;right:4%}   /* on the rim */
+@media (forced-colors:active){.pay .face{border:1px solid CanvasText}.pay.on .face{border-width:3px}}
 .mbox .btn.primary{margin-top:18px}
 .ios-steps{margin:12px 0;padding-left:22px;font-size:16px;line-height:1.9}
 
@@ -213,6 +239,17 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
   #top.compact .chips{display:flex}
   #sheet{left:16px;right:auto;bottom:16px;width:400px;margin:0;border-radius:20px;box-shadow:var(--shadow);max-height:calc(100vh - var(--top-h,140px) - 48px)}
   #grab{display:none}
+  /* passenger type and theme sit in the top right corner, away from the panel */
+  .chips,#top.compact .chips{position:fixed;top:16px;right:24px;max-width:min(420px,calc(100vw - 480px))}
+  /* the fare card folds down to a bar with the trip and its price */
+  #fold{display:flex;align-items:center;gap:10px;flex:none;width:100%;min-height:48px;padding:0 14px 0 18px;border:0;border-bottom:1px solid var(--rule);background:none;color:var(--ink);font:600 15px/1.3 var(--display);text-align:left;border-radius:20px 20px 0 0}
+  #fold:hover{background:var(--press)}
+  #fold .ft{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  #fold .fp{flex:none;font-weight:700}
+  #fold .chev{flex:none;transform:rotate(180deg);transition:transform .15s}
+  #sheet.folded #fold{border-bottom:0;border-radius:20px}
+  #sheet.folded #fold .chev{transform:none}
+  #sheet.folded #sbody{display:none}
   #sbody{padding:16px 18px 18px}
   #ctl{right:24px;bottom:24px}
   .modal{align-items:center}
