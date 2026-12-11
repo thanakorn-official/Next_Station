@@ -2,6 +2,8 @@
   "name": "next-station",
   "version": "1.0.0",
   "private": true,
+  "author": "thanakorn-official",
+  "license": "UNLICENSED",
   "description": "Next Station: แผนที่ค่ารถไฟฟ้า BTS + MRT แตะสถานีแล้วรู้ราคาตามบัตรที่ถือ",
   "scripts": {
     "dev": "node tools/serve.mjs",
