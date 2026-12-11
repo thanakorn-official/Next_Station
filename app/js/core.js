@@ -74,15 +74,16 @@ function createCore(D,CO,createRouter){
   }
   // ways to pay one operator's part, as [card id, price]. SRT and ARL: only the normal fare is known, so everyone
   // pays that. BRT: cash, or a Rabbit card (students and seniors pay less with it).
-  // A bank card (EMV contactless) pays the adult fare, on MRT and, of the BTS lines, only on Pink and Yellow (from
-  // 1 Jan 2027 on Green and Gold too, not yet here); a part on one of those must keep to that one line.
+  // A bank card (EMV contactless) pays the adult fare, on MRT and, of the BTS lines, only on Pink and Yellow (a part
+  // on one of those must keep to that one line); from 1 Jan 2027 on every BTS line. pref.today: 'YYYY-MM-DD'.
+  const EMV_ALL='2027-01-01', CAP_FROM='2027-01-01', CAP_TO='2027-12-31', CAP=45, DAY=40;
   const onLine=(id,l)=>ST[id]&&ST[id].lines.includes(l);
-  const emvOk=(op,a,b)=>op==='MRT'||(op==='BTS'&&['4','5'].some(l=>onLine(a,l)&&onLine(b,l)));
+  const emvOk=(op,a,b,today)=>op==='MRT'||(op==='BTS'&&((today||'')>=EMV_ALL||['4','5'].some(l=>onLine(a,l)&&onLine(b,l))));
   function optionsFor(op,f,pref,a,b){
     const o=[],w=pref.who,c=pref.cards;
     if(op==='BTS'){if(c.bts_stored&&f[w]!=null)o.push(['bts_stored',f[w]]);if(c.bts_single&&f.single!=null)o.push(['bts_single',f.single]);}
     else if(op==='MRT'){if(c.mrt_card&&f[w]!=null)o.push(['mrt_card',f[w]]);if(c.mrt_token&&f.tokenBy&&f.tokenBy[w]!=null)o.push(['mrt_token',f.tokenBy[w]]);}
-    if(c.emv&&f.adult!=null&&emvOk(op,a,b))o.push(['emv',f.adult]);
+    if(c.emv&&f.adult!=null&&emvOk(op,a,b,pref.today))o.push(['emv',f.adult]);
     else if(op==='BRT'){if(c.bts_stored&&f[w]!=null)o.push(['bts_stored',f[w]]);if(f.single!=null)o.push(['brt_cash',f.single]);}
     else if(op==='SRT'||op==='ARL'){if(f[w]!=null)o.push([op==='SRT'?'srt_fare':'arl_fare',f[w]]);}
     return o;
@@ -99,7 +100,46 @@ function createCore(D,CO,createRouter){
       if(!o.length){missing.push(l.op);return;}
       const b=o.reduce((x,y)=>y[1]<x[1]?y:x); parts.push({op:l.op,from:l.from,to:l.to,card:b[0],price:b[1],fallback});
     });
-    return{parts,missing,total:missing.length?null:parts.reduce((s,p)=>s+p.price,0)};
+    const total=missing.length?null:parts.reduce((s,p)=>s+p.price,0);
+    const cap=capFor(r,pref,parts,total), day=dayFor(r,pref,total), pick=pref.cap==='trip'?cap:pref.cap==='day'?day:null;
+    const pub=o=>o?{save:o.save,gate:o.gate,net:o.net,refund:o.refund,used:pick===o}:null;
+    return pick?{parts:pick.parts,missing:[],total:pick.total,cap:pub(cap),day:pub(day)}:{parts,missing,total,cap:pub(cap),day:pub(day)};
+  }
+  // The common fare (1 Jan - 31 Dec 2027, Thai nationals with an EMV card registered in Pao Tang, one plan per
+  // person): plan 1 caps a trip on every line but BRT at 45 baht, plan 2 caps a whole day on the Red and Purple
+  // lines at 40. The gate charges the operators' own fares on the registered card (a Mangmoom EMV card pays MRT by
+  // passenger type, any EMV card the adult fare on BTS; SRT and ARL their one fare) and the rest is refunded.
+  // What the gate charges on that card, leg by leg; BRT keeps the user's own ticket. null if a fare is missing.
+  function emvLegs(r,pref,normal){
+    const w=pref.who, parts=[]; let gate=0, other=0;
+    for(const l of (r.legs||[]).filter(l=>l.from!==l.to)){
+      if(l.op==='BRT'){const p=normal.find(x=>x.op==='BRT'&&x.from===l.from&&x.to===l.to);if(!p)return null;other+=p.price;parts.push(p);continue;}
+      let card='emv', v;
+      if(l.op==='MRT'){if(pref.cards.mrt_card&&l.f[w]!=null){card='mrt_card';v=l.f[w];}else v=l.f.adult;}
+      else if(l.op==='BTS')v=l.f.adult;
+      else v=l.f[w];
+      if(v==null)return null;
+      gate+=v; parts.push({op:l.op,from:l.from,to:l.to,card,price:v,fallback:false});
+    }
+    return{parts,gate,other};
+  }
+  const inPeriod=pref=>{const td=pref.today||'';return td>=CAP_FROM&&td<=CAP_TO;};
+  // plan 1, offered only when it caps the trip (more than 45 at the gate) and costs less than the user's own cards
+  function capFor(r,pref,normal,normalTotal){
+    if(!inPeriod(pref)||normalTotal==null)return null;
+    const e=emvLegs(r,pref,normal); if(!e||e.gate<=CAP)return null;
+    const total=CAP+e.other, save=normalTotal-total;
+    return save>0?{save,gate:e.gate,net:CAP,refund:e.gate-CAP,parts:e.parts,total}:null;
+  }
+  // plan 2, for a trip only on the Red lines (SRT) and the Purple line: this trip costs at most 40, and so does the
+  // whole day. Offered when a same-day return costs less than the user's own cards (save is for the return trip).
+  function dayFor(r,pref,normalTotal){
+    if(!inPeriod(pref)||normalTotal==null)return null;
+    const legs=(r.legs||[]).filter(l=>l.from!==l.to);
+    if(!legs.length||!legs.every(l=>l.op==='SRT'||(l.op==='MRT'&&onLine(l.from,'PP')&&onLine(l.to,'PP'))))return null;
+    const e=emvLegs(r,pref,[]); if(!e)return null;
+    const net=Math.min(e.gate,DAY), save=2*normalTotal-DAY;
+    return save>0?{save,gate:e.gate,net,refund:e.gate-net,parts:e.parts,total:net}:null;
   }
   function plan(a,b,pref){
     if(!ST[a]||!ST[b]||a===b)return null;

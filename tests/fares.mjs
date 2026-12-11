@@ -71,8 +71,8 @@ for (const [a, b, who, cards, want, ops] of cases) {
   ok(p.total === want && paid.join() === ops.join(), `${a}>${b} ${who}: app ${p.total} via ${paid.join('+')}, want ${want} via ${ops.join('+')}`);
 }
 
-// a bank card (EMV contactless): the adult fare on MRT and on the Pink and Yellow lines; not yet on Green or Gold,
-// where someone with only a bank card buys a single ticket
+// a bank card (EMV contactless): the adult fare on MRT and on the Pink and Yellow lines; before 2027 not on Green or
+// Gold, where someone with only a bank card buys a single ticket
 const EMV = { emv: true };
 const emv = (a, b, who) => price(a, b, who, EMV).parts.map(x => `${x.op}:${x.card}:${x.price}${x.fallback ? '*' : ''}`).join(' ');
 const adult = (a, b) => price(a, b, 'adult', CARD).total;
@@ -81,6 +81,50 @@ ok(emv('PK01', 'PK10', 'senior') === `BTS:emv:${adult('PK01', 'PK10')}`, `EMV on
 ok(emv('YL01', 'YL10', 'adult') === `BTS:emv:${adult('YL01', 'YL10')}`, `EMV on the Yellow line: ${emv('YL01', 'YL10', 'adult')}`);
 ok(/^BTS:bts_single:\d+\*$/.test(emv('N8', 'E4', 'adult')), `no EMV on the Green line yet: a single ticket (${emv('N8', 'E4', 'adult')})`);
 ok(/^BTS:bts_single:\d+\*$/.test(emv('N17', 'PK10', 'adult')) || emv('N17', 'PK10', 'adult').startsWith('BTS:bts_single'), `a part from Green onto Pink is not EMV (${emv('N17', 'PK10', 'adult')})`);
+
+// from 1 Jan 2027 a bank card works on every BTS line
+const emv27 = (a, b) => core.plan(a, b, { who: 'adult', cards: EMV, today: '2027-01-01' }).price.parts.map(x => `${x.op}:${x.card}:${x.price}`).join(' ');
+ok(emv27('N8', 'E4') === `BTS:emv:${adult('N8', 'E4')}`, `EMV on the Green line from 2027: ${emv27('N8', 'E4')}`);
+ok(emv('N8', 'E4', 'adult').includes('bts_single'), 'still no EMV on the Green line before 2027');
+
+// the common fare 17-45 baht (1 Jan - 31 Dec 2027): offered when it caps a trip, applied when the user asks
+const capAt = (a, b, today, use, who = 'adult', cards = CARD) => core.plan(a, b, { who, cards, today, cap: use === true ? 'trip' : use || '' }).price;
+const asok = capAt('E4', 'A1', '2027-01-01', false);
+ok(asok.total === 52 && asok.cap && asok.cap.save === 7 && asok.cap.gate === 52 && !asok.cap.used, `Asok -> Suvarnabhumi offers the common fare: ${JSON.stringify(asok.cap)}`);
+const used = capAt('E4', 'A1', '2027-12-31', true);
+ok(used.total === 45 && used.cap.used && used.cap.refund === 7 && used.parts.reduce((s, x) => s + x.price, 0) === 52, `applied: 45 after a 7 baht refund (${used.total})`);
+ok(capAt('E4', 'A1', '2026-12-31', true).cap == null && capAt('E4', 'A1', '2026-12-31', true).total === 52, 'not before 1 Jan 2027');
+ok(capAt('E4', 'A1', '2028-01-01', true).cap == null, 'not after 31 Dec 2027');
+ok(capAt('BL10', 'BL26', '2027-06-01', true).cap == null, 'a trip of 45 or less (MRT 44) is not capped');
+const ids = W.DATA.stations.map(s => s.id);
+let capped = 0, worse = 0, brtIn = 0;
+for (const a of ids) for (const b of ids) {
+  if (a === b) continue;
+  const q = capAt(a, b, '2027-06-01', true); if (!q || !q.cap) continue;
+  capped++;
+  const normal = capAt(a, b, '2027-06-01', false);
+  if (!(q.total < normal.total) || q.cap.gate <= 45) worse++;
+  if (q.parts.some(x => x.op === 'BRT')) { brtIn++; const brt = q.parts.filter(x => x.op === 'BRT').reduce((s, x) => s + x.price, 0); ok(q.total === 45 + brt, `${a}->${b}: BRT is paid on top of the cap (${q.total})`); }
+}
+ok(capped > 1000 && worse === 0, `the common fare only when it lowers a capped trip: ${capped} trips, ${worse} not cheaper`);
+ok(brtIn > 0, `trips with a BRT part keep paying BRT (${brtIn} trips)`);
+
+// plan 2, 40 baht a day on the Red and Purple lines only: Rangsit -> Khlong Bang Phai is 84, 40 with the plan
+const rp = capAt('RN10', 'PP01', '2027-03-01', 'day');
+ok(rp.total === 40 && rp.day.used && !rp.cap.used && rp.day.refund === 44, `Rangsit -> Khlong Bang Phai on the day plan: ${rp.total}`);
+ok(capAt('RN10', 'PP01', '2026-12-31', 'day').day == null, 'no day plan before 2027');
+const RP = new Set(['RN', 'RW', 'PP']);
+let dayed = 0, dayBad = 0;
+for (const a of ids) for (const b of ids) {
+  if (a === b) continue;
+  const q = capAt(a, b, '2027-06-01', 'day'); if (!q || !q.day) continue;
+  dayed++;
+  const legs = core.plan(a, b, { who: 'adult', cards: CARD }).fare.legs.filter(l => l.from !== l.to);
+  const onRP = legs.every(l => [l.from, l.to].every(id => core.ST[id].lines.some(x => RP.has(x))) && (l.op === 'SRT' || l.op === 'MRT'));
+  const gate = q.parts.reduce((s, x) => s + x.price, 0);
+  if (!onRP || q.total !== Math.min(40, gate) || (q.cap && q.cap.used)) dayBad++;
+}
+ok(dayed > 100 && dayBad === 0, `the day plan only on the Red and Purple lines, at most 40: ${dayed} trips, ${dayBad} wrong`);
 
 for (const m of bad) console.log('FAIL', m);
 console.log(`${checks} fare checks (BTS: ${exact} pairs exact, ${summed} priced by line), ${fails} failed`);

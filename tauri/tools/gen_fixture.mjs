@@ -11,6 +11,10 @@ export const PREFS=[
   {who:'senior', cards:{bts_stored:false,bts_single:true, mrt_card:false,mrt_token:true}},
   {who:'child',  cards:{bts_stored:true, bts_single:false,mrt_card:true, mrt_token:false}},
   {who:'student',cards:{bts_stored:false,bts_single:false,mrt_card:false,mrt_token:false,emv:true}},   // a bank card only
+  {who:'adult',  cards:{bts_stored:true, bts_single:false,mrt_card:true, mrt_token:false,emv:true}, today:'2027-03-01',cap:'trip'},  // the common fare, used
+  {who:'student',cards:{bts_stored:true, bts_single:true, mrt_card:true, mrt_token:false},          today:'2027-03-01',cap:''},      // offered, not used
+  {who:'senior', cards:{bts_stored:false,bts_single:false,mrt_card:false,mrt_token:false,emv:true}, today:'2028-01-01',cap:'day'},   // after it ended
+  {who:'adult',  cards:{bts_stored:true, bts_single:false,mrt_card:true, mrt_token:false},          today:'2027-12-31',cap:'day'},   // the 40-baht day plan, used
 ];
 // the other passengers, for whom a trip between systems may change at other interchanges
 export const WHO=['student','senior','child','single'];
@@ -25,7 +29,7 @@ function norm(p,a,b){
     v:f.viaIds||null,
     r:legs?legs.map(l=>l.walk?`W:${l.from}>${l.to}`:`${l.line}:${l.stops.join(',')}`).join('|'):null,
     g:legs?Math.round(legs.reduce((s,l)=>s+l.pts.reduce((q,[x,y])=>q+x+2*y,0),0)*1000)/1000:null,
-    p:PREFS.map(pr=>{const q=f.kind==='missing'?null:core.priceFor(f,pr);return q?[q.total,q.parts.map(x=>`${x.op}:${x.card}:${x.price}`).join(' '),q.missing.join(' ')]:null;}),
+    p:PREFS.map(pr=>{const q=f.kind==='missing'?null:core.priceFor(f,pr);return q?[q.total,q.parts.map(x=>`${x.op}:${x.card}:${x.price}`).join(' ')+(q.cap?` cap:${q.cap.save}:${q.cap.gate}:${q.cap.net}:${q.cap.refund}:${q.cap.used}`:'')+(q.day?` day:${q.day.save}:${q.day.gate}:${q.day.net}:${q.day.refund}:${q.day.used}`:''),q.missing.join(' ')]:null;}),
     w:WHO.map(w=>{const r=core.fare(a,b,w);return r.viaIds?r.viaIds.join(','):r.kind;}).join(' ')
   };
 }

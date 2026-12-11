@@ -177,7 +177,30 @@ pub struct Pref {
     /// "adult" | "student" | "senior" | "child"
     pub who: String,
     pub cards: Cards,
+    /// today, "YYYY-MM-DD" (empty: before 2027, as before the common fare)
+    #[serde(default)]
+    pub today: String,
+    /// the common fare plan the user applied: "" none, "trip" (17-45 baht a trip), "day" (40 baht a day, Red and Purple)
+    #[serde(default)]
+    pub cap: String,
 }
+
+/// The common fare on a trip: what the gate charges, what the trip costs after the refund, and how much less than
+/// the user's own cards it is.
+#[derive(Debug, Clone, Serialize)]
+pub struct Cap {
+    pub save: i32,
+    pub gate: i32,
+    pub net: i32,
+    pub refund: i32,
+    pub used: bool,
+}
+
+const EMV_ALL: &str = "2027-01-01";
+const CAP_FROM: &str = "2027-01-01";
+const CAP_TO: &str = "2027-12-31";
+const CAP: i32 = 45;
+const DAY: i32 = 40;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Part {
@@ -195,6 +218,8 @@ pub struct Price {
     pub parts: Vec<Part>,
     pub missing: Vec<String>,
     pub total: Option<i32>,
+    pub cap: Option<Cap>,
+    pub day: Option<Cap>,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -624,11 +649,11 @@ impl Net {
 
     /// Ways to pay one operator's part, as (card id, price). SRT and ARL: only the normal fare is known, so everyone
     /// pays that. BRT: cash, or a Rabbit card (students and seniors pay less with it).
-    /// Whether a bank card (EMV contactless) pays for a part: MRT, and of the BTS lines only Pink and Yellow (from 1 Jan
-    /// 2027 on Green and Gold too, not yet here), a part keeping to one of them.
-    fn emv_ok(&self, op: &str, a: &str, b: &str) -> bool {
+    /// Whether a bank card (EMV contactless) pays for a part: MRT, and of the BTS lines only Pink and Yellow (a part
+    /// keeping to one of them); from 1 Jan 2027 every BTS line.
+    fn emv_ok(&self, op: &str, a: &str, b: &str, today: &str) -> bool {
         let on = |id: &str, l: &str| self.station(id).is_some_and(|s| s.lines.iter().any(|x| x == l));
-        op == "MRT" || (op == "BTS" && ["4", "5"].iter().any(|l| on(a, l) && on(b, l)))
+        op == "MRT" || (op == "BTS" && (today >= EMV_ALL || ["4", "5"].iter().any(|l| on(a, l) && on(b, l))))
     }
 
     fn options(op: &str, f: &Fare, pref: &Pref, emv_ok: bool) -> Vec<(&'static str, i32)> {
@@ -661,15 +686,15 @@ impl Net {
     pub fn price_for(&self, r: &FareResult, pref: &Pref) -> Price {
         let (mut parts, mut missing) = (vec![], vec![]);
         for l in r.legs.iter().filter(|l| l.from != l.to) {
-            let emv_ok = self.emv_ok(&l.op, &l.from, &l.to);
+            let emv_ok = self.emv_ok(&l.op, &l.from, &l.to, &pref.today);
             let mut o = Self::options(&l.op, &l.f, pref, emv_ok);
             let fallback = o.is_empty();
             if fallback {
-                let any = Pref { who: pref.who.clone(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true, emv: false } };
+                let any = Pref { who: pref.who.clone(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true, emv: false }, today: String::new(), cap: String::new() };
                 o = Self::options(&l.op, &l.f, &any, emv_ok);
                 if o.is_empty() {
                     // no token for them (students on MRT): the adult one
-                    let adult = Pref { who: "adult".into(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true, emv: false } };
+                    let adult = Pref { who: "adult".into(), cards: Cards { bts_stored: false, bts_single: true, mrt_card: false, mrt_token: true, emv: false }, today: String::new(), cap: String::new() };
                     o = Self::options(&l.op, &l.f, &adult, emv_ok);
                 }
             }
@@ -678,7 +703,88 @@ impl Net {
             parts.push(Part { op: l.op.clone(), from: l.from.clone(), to: l.to.clone(), card: best.0.into(), price: best.1, fallback });
         }
         let total = if missing.is_empty() { Some(parts.iter().map(|p| p.price).sum()) } else { None };
-        Price { parts, missing, total }
+        let cap = self.cap_for(r, pref, &parts, total);
+        let day = self.day_for(r, pref, total);
+        let pick = match pref.cap.as_str() {
+            "trip" => cap.as_ref(),
+            "day" => day.as_ref(),
+            _ => None,
+        };
+        let used = |o: &Option<(Cap, Vec<Part>, i32)>, k: &str| o.as_ref().map(|c| Cap { used: pref.cap == k, ..c.0.clone() });
+        let (cap_pub, day_pub) = (used(&cap, "trip"), used(&day, "day"));
+        match pick {
+            Some((_, p, t)) => Price { parts: p.clone(), missing: vec![], total: Some(*t), cap: cap_pub, day: day_pub },
+            None => Price { parts, missing, total, cap: cap_pub, day: day_pub },
+        }
+    }
+
+    fn in_period(pref: &Pref) -> bool {
+        let td = pref.today.as_str();
+        td >= CAP_FROM && td <= CAP_TO
+    }
+
+    /// The common fare (1 Jan - 31 Dec 2027, Thai nationals with an EMV card registered in Pao Tang, one plan per
+    /// person): plan 1 caps a trip on every line but BRT at 45 baht, plan 2 caps a whole day on the Red and Purple
+    /// lines at 40. The gate charges the operators' own fares on the registered card (a Mangmoom EMV card pays MRT by
+    /// passenger type, any EMV card the adult fare on BTS; SRT and ARL their one fare) and the rest is refunded.
+    /// What the gate charges on that card, leg by leg; BRT keeps the user's own ticket. None if a fare is missing.
+    fn emv_legs(&self, r: &FareResult, pref: &Pref, normal: &[Part]) -> Option<(Vec<Part>, i32, i32)> {
+        let w = pref.who.as_str();
+        let (mut parts, mut gate, mut other) = (vec![], 0, 0);
+        for l in r.legs.iter().filter(|l| l.from != l.to) {
+            if l.op == "BRT" {
+                let p = normal.iter().find(|x| x.op == "BRT" && x.from == l.from && x.to == l.to)?;
+                other += p.price;
+                parts.push(p.clone());
+                continue;
+            }
+            let (card, v) = match l.op.as_str() {
+                "MRT" => match (pref.cards.mrt_card, l.f.get(w)) {
+                    (true, Some(v)) => ("mrt_card", Some(v)),
+                    _ => ("emv", l.f.adult),
+                },
+                "BTS" => ("emv", l.f.adult),
+                _ => ("emv", l.f.get(w)),
+            };
+            let v = v?;
+            gate += v;
+            parts.push(Part { op: l.op.clone(), from: l.from.clone(), to: l.to.clone(), card: card.into(), price: v, fallback: false });
+        }
+        Some((parts, gate, other))
+    }
+
+    /// Plan 1, offered only when it caps the trip (more than 45 at the gate) and costs less than the user's own cards.
+    fn cap_for(&self, r: &FareResult, pref: &Pref, normal: &[Part], normal_total: Option<i32>) -> Option<(Cap, Vec<Part>, i32)> {
+        if !Self::in_period(pref) {
+            return None;
+        }
+        let normal_total = normal_total?;
+        let (parts, gate, other) = self.emv_legs(r, pref, normal)?;
+        if gate <= CAP {
+            return None;
+        }
+        let total = CAP + other;
+        let save = normal_total - total;
+        (save > 0).then(|| (Cap { save, gate, net: CAP, refund: gate - CAP, used: false }, parts, total))
+    }
+
+    /// Plan 2, for a trip only on the Red lines (SRT) and the Purple line: this trip costs at most 40, and so does the
+    /// whole day. Offered when a same-day return costs less than the user's own cards (save is for the return trip).
+    fn day_for(&self, r: &FareResult, pref: &Pref, normal_total: Option<i32>) -> Option<(Cap, Vec<Part>, i32)> {
+        if !Self::in_period(pref) {
+            return None;
+        }
+        let normal_total = normal_total?;
+        let on = |id: &str| self.station(id).is_some_and(|s| s.lines.iter().any(|x| x == "PP"));
+        let mut legs = r.legs.iter().filter(|l| l.from != l.to).peekable();
+        legs.peek()?;
+        if !legs.all(|l| l.op == "SRT" || (l.op == "MRT" && on(&l.from) && on(&l.to))) {
+            return None;
+        }
+        let (parts, gate, _) = self.emv_legs(r, pref, &[])?;
+        let net = gate.min(DAY);
+        let save = 2 * normal_total - DAY;
+        (save > 0).then(|| (Cap { save, gate, net, refund: gate - net, used: false }, parts, net))
     }
 
     pub fn plan(&self, a: &str, b: &str, pref: &Pref) -> Option<Plan> {
@@ -703,7 +809,36 @@ mod tests {
     use super::*;
 
     fn pref(who: &str) -> Pref {
-        Pref { who: who.into(), cards: Cards { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false, emv: false } }
+        Pref { who: who.into(), cards: Cards { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false, emv: false }, today: String::new(), cap: String::new() }
+    }
+
+    #[test]
+    fn the_common_fare_caps_a_trip_at_45_in_2027_only() {
+        // Asok -> Suvarnabhumi: MRT 17 + ARL 35 = 52 at the gate
+        let at = |today: &str, cap_use: bool| net().plan("E4", "A1", &Pref { today: today.into(), cap: if cap_use { "trip".into() } else { String::new() }, ..pref("adult") }).unwrap().price.unwrap();
+        let before = at("2026-12-31", true);
+        assert_eq!((before.total, before.cap.is_none()), (Some(52), true));
+        let offered = at("2027-01-01", false);
+        let c = offered.cap.unwrap();
+        assert_eq!((offered.total, c.save, c.gate, c.refund, c.used), (Some(52), 7, 52, 7, false));
+        let used = at("2027-12-31", true);
+        assert_eq!((used.total, used.cap.unwrap().used, used.parts[1].card.as_str()), (Some(45), true, "emv"));
+        assert!(at("2028-01-01", true).cap.is_none());
+        // a trip of 45 or less is not capped (MRT Tao Poon -> Si Lom: 44)
+        assert!(net().plan("BL10", "BL26", &Pref { today: "2027-06-01".into(), cap: "trip".into(), ..pref("adult") }).unwrap().price.unwrap().cap.is_none());
+    }
+
+    #[test]
+    fn the_day_plan_caps_red_and_purple_at_40() {
+        // Rangsit -> Khlong Bang Phai: SRT + MRT Purple
+        let at = |cap: &str| net().plan("RN10", "PP01", &Pref { today: "2027-03-01".into(), cap: cap.into(), ..pref("adult") }).unwrap().price.unwrap();
+        let free = at("");
+        let d = free.day.clone().unwrap();
+        assert_eq!((free.total, d.net, d.used), (Some(84), 40, false));
+        let used = at("day");
+        assert_eq!((used.total, used.day.unwrap().used, used.cap.unwrap().used), (Some(40), true, false));
+        // a trip that leaves the Red and Purple lines gets no day plan
+        assert!(net().plan("RN10", "BL10", &Pref { today: "2027-03-01".into(), cap: "day".into(), ..pref("adult") }).unwrap().price.unwrap().day.is_none());
     }
 
     fn ids(v: &[&str]) -> Option<Vec<String>> {
