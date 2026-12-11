@@ -14,7 +14,8 @@ const IS_TAURI=!!(window.__TAURI__&&window.__TAURI__.core);
 let PLAN=null;
 async function computePlan(){
   if(!(A&&B)){PLAN=null;return;}
-  try{PLAN=IS_TAURI?await window.__TAURI__.core.invoke('plan',{a:A.id,b:B.id,pref:PREF}):CORE.plan(A.id,B.id,PREF);}
+  const pref={...PREF,today:today()};   // the date decides the common fare (2027) and where a bank card works
+  try{PLAN=IS_TAURI?await window.__TAURI__.core.invoke('plan',{a:A.id,b:B.id,pref}):CORE.plan(A.id,B.id,pref);}
   catch(e){console.error(e);PLAN=null;}
 }
 
@@ -33,8 +34,12 @@ const OPLINE={BTS:'1',MRT:'BL'};
 const OTHERPAY=[['srt_fare','ราคาปกติ','ตั๋วสายสีแดง'],['arl_fare','ราคาปกติ','ตั๋ว ARL'],['brt_cash','เงินสด','เงินสด BRT']];
 const CARDNAME=Object.fromEntries([...CARDS.map(c=>[c.id,c.name]),...OTHERPAY.map(([k,n])=>[k,n])]);
 const CARDSHORT=Object.fromEntries([...CARDS.map(c=>[c.id,c.short]),...OTHERPAY.map(([k,,s])=>[k,s])]);
-let PREF={who:'adult',cards:{bts_stored:true,bts_single:false,mrt_card:true,mrt_token:false,emv:false}};
-try{const sv=JSON.parse(localStorage.getItem('fare-pref')||'null');if(sv){PREF.who=sv.who||PREF.who;Object.assign(PREF.cards,sv.cards||{});}}catch(e){}
+let PREF={who:'adult',cards:{bts_stored:true,bts_single:false,mrt_card:true,mrt_token:false,emv:false},cap:''};
+try{const sv=JSON.parse(localStorage.getItem('fare-pref')||'null');if(sv){PREF.who=sv.who||PREF.who;Object.assign(PREF.cards,sv.cards||{});PREF.cap=['trip','day'].includes(sv.cap)?sv.cap:sv.capUse?'trip':'';delete PREF.capUse;}}catch(e){}
+// today on this device, YYYY-MM-DD (?today=2027-01-05 to try another day)
+const TODAY_Q=(/[?&]today=(\d{4}-\d\d-\d\d)/.exec(location.search)||[])[1];   // read once: the address is tidied after load
+function today(){if(TODAY_Q)return TODAY_Q;const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+const PLANS={trip:{name:'17–45 บาท'},day:{name:'40 บาทตลอดวัน'}};   // the common fare's two plans
 const savePref=()=>{try{localStorage.setItem('fare-pref',JSON.stringify(PREF));}catch(e){}};
 const who=()=>WHO.find(w=>w[0]===PREF.who);
 const cardsShort=()=>CARDS.filter(c=>PREF.cards[c.id]).map(c=>c.short).join(' + ')||'ยังไม่ได้เลือกบัตร';
@@ -309,7 +314,9 @@ function renderSheet(fresh){
   const r=PLAN.fare, rt=PLAN.route, pf=PLAN.price, t=r.total||{}, missing=r.kind==='missing';
   const walkOnly=(r.kind==='cross'&&r.legs.every(l=>l.from===l.to))   // e.g. Mo Chit <-> Chatuchak Park
     ||(r.kind==='direct'&&t.adult===0&&t.stops===0&&!!rt&&rt.legs.every(l=>l.walk));   // one station on two BTS lines, e.g. Krung Thon Buri
-  const price=missing?null:pf.total;
+  const price=missing?null:pf.total, cap=missing?null:pf.cap||null, day=missing?null:pf.day||null;
+  const used=cap&&cap.used?cap:day&&day.used?day:null, capUsed=!!used, plan=used===day?PLANS.day:PLANS.trip;
+  const was=!used?null:used===cap?price+cap.save:(day.save+40)/2;   // the price on the user's own cards
   const lc=rt&&rt.legs.find(l=>!l.walk)?PAL[rt.legs.find(l=>!l.walk).line].ring:'var(--ink-2)';   // the first line ridden tints the cards
   const xfers=rt?Math.max(0,rt.legs.filter(l=>!l.walk).length-1):(t.transfers||0);   // times you change trains, as drawn
   // summary: how long, how many stations, whether you change trains
@@ -326,7 +333,10 @@ function renderSheet(fresh){
     if(fb.length) notes.push([1,`ไม่ได้เลือกบัตรที่ใช้กับ ${fb.join(' และ ')}`,`จึงคิดราคา${fb.map(o=>o==='MRT'?'เหรียญ MRT':'ตั๋วเที่ยวเดียว BTS').join(' และ ')} ที่ซื้อได้ที่สถานี ถ้ามีบัตร กด “เปลี่ยนบัตร” แล้วเลือกบัตรนั้น`]);
     if(price==null) notes.push([1,'บัตรที่เลือกใช้ไม่ได้',`บัตรที่เลือกไว้ใช้กับ ${[...new Set(pf.missing)].join(' และ ')} ไม่ได้ กด “เปลี่ยนบัตร” เพื่อเลือกบัตรที่มี`]);
     const ops=[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.op))];
-    if(r.kind==='cross'&&ops.length>1) notes.push([0,`ราคารวม ${ops.length} ระบบ`,`ราคานี้คือ ${ops.join(' กับ ')} รวมกัน ต้องออกจากระบบหนึ่งแล้วจ่ายใหม่อีกระบบ ที่ ${r.via.join(' และ ')} ผู้ให้บริการไม่ได้ประกาศราคารวมนี้เอง แอปบวกราคาของแต่ละระบบให้`]);
+    if(pf.cap||pf.day) notes.push([0,'ค่าโดยสารร่วมมี 2 แบบ ต้องเลือกแบบเดียว','แบบที่ 1 ค่าโดยสาร 17–45 บาทต่อเที่ยว ทุกสายยกเว้น BRT แบบที่ 2 จ่าย 40 บาทนั่งได้ทั้งวัน เฉพาะสายสีแดงและสายสีม่วง เลือกแบบตอนลงทะเบียนในแอปเป๋าตัง คนละ 1 แบบ 1 บัตร ใช้ได้ 1 ม.ค. – 31 ธ.ค. 2570 เฉพาะคนสัญชาติไทย']);
+    if(pf.day) notes.push([0,'แบบที่ 2: 40 บาทตลอดวัน','นั่งสายสีแดงและสายสีม่วงกี่เที่ยวก็ได้ในวันเดียวกัน จ่ายรวมไม่เกิน 40 บาท ที่ประตูตัดเงินตามราคาปกติ แล้วคืนส่วนที่เกินเข้าเป๋าตัง ส่วนลดที่แอปแสดงคิดจากการเดินทางไปกลับในวันเดียวกัน แอปใช้เพดาน 40 บาทกับผู้โดยสารทุกประเภท ซึ่งอาจต่างจากประกาศของแต่ละประเภท']);
+    if(pf.cap) notes.push([0,'แบบที่ 1: 17–45 บาทต่อเที่ยว','บัตร EMV ที่ลงทะเบียนในเป๋าตัง (เปิดลงทะเบียน 15 ธ.ค. 2569) ใช้บัตรใบเดียวแตะเข้าออกทุกช่วง เปลี่ยนสายภายใน 30 นาทีที่จุดเชื่อมต่อ และเดินทางรวมไม่เกิน 3 ชั่วโมง ที่ประตูจะตัดเงินเต็มราคาก่อน แล้วคืนส่วนที่เกิน 45 บาทเข้าเป๋าตังภายใน 3 วัน บัตร Rabbit ใบเดิมและ BRT ไม่ร่วมมาตรการ มาตรการไม่คิดค่าแรกเข้าซ้ำเมื่อเปลี่ยนสาย แต่ยังไม่มีตารางราคาประกาศ แอปจึงแสดงเพดาน 45 บาท ราคาจริงอาจต่ำกว่านี้']);
+    if(r.kind==='cross'&&ops.length>1&&!capUsed) notes.push([0,`ราคารวม ${ops.length} ระบบ`,`ราคานี้คือ ${ops.join(' กับ ')} รวมกัน ต้องออกจากระบบหนึ่งแล้วจ่ายใหม่อีกระบบ ที่ ${r.via.join(' และ ')} ผู้ให้บริการไม่ได้ประกาศราคารวมนี้เอง แอปบวกราคาของแต่ละระบบให้`]);
     if(t.est) notes.push([0,'ราคา BTS ส่วนนี้แอปคำนวณเอง','บวกราคาของแต่ละสาย เพราะเว็บ BTS ไม่มีราคาคู่นี้ หรือให้ราคาที่ไม่ได้รวมค่าสายสีเหลือง ชมพู หรือทอง']);
   }
   const warnN=notes.filter(n=>n[0]).length;
@@ -334,7 +344,19 @@ function renderSheet(fresh){
   const ticket=walkOnly?'':`<div class="ticket${fresh?' new':''}" style="--lc:${lc}"><div class="tk-route" style="--stub:${rt?stubBg(rt):'var(--ink-2)'}">`+
     `<div class="tk-stop a"><span class="mk a"></span><span class="tk-name">${A.th} ${code(A.id)}</span></div>`+
     `<div class="tk-stop"><span class="mk b"></span><span class="tk-name">${B.th} ${code(B.id)}</span></div></div>`+
-    `<div class="tk-fare" aria-label="${price!=null?`ค่าโดยสาร ${price} บาท`:'ยังไม่มีราคา'}"><div class="fare-n">${price!=null?price:'—'}</div><div class="tk-unit">บาท</div></div></div>`;
+    `<div class="tk-fare" aria-label="${price!=null?`ค่าโดยสาร ${price} บาท${capUsed&&was>price?` หลังใช้สิทธิ จากราคาเต็ม ${was} บาท`:''}`:'ยังไม่มีราคา'}">${capUsed&&was>price?`<s class="fare-old">${was}</s>`:''}<div class="fare-n">${price!=null?price:'—'}</div><div class="tk-unit">บาท</div></div></div>`;
+  // the common fare, like a discount code: each plan that lowers the price is offered, applied with one tap. One
+  // plan per person, so once one is applied only that one shows; the other is pointed to where it would save more.
+  const cpn=(on,k,icon,t,small,btn,label)=>`<div class="coupon${on?' on':''}${k==='off'?' off':''}${fresh?' new':''}"><span class="cp-i">${icon}</span><div class="cp-t"><b>${t}</b><small>${small}</small></div><button class="cp-b" data-plan="${k==='off'?label:on?'':k}" aria-pressed="${!!on}"${label&&k!=='off'?` aria-label="${label}"`:''}>${btn}</button></div>`;
+  let coupon='';
+  if(used) coupon=used===cap
+    ?cpn(1,'trip',ICON.check,'ใช้สิทธิ 17–45 บาทแล้ว',`จ่ายที่ประตู ${cap.gate} บาท ได้คืน ${cap.refund} บาทในเป๋าตังภายใน 3 วัน`,'ยกเลิก')
+      +(day&&day.net<price?cpn(0,'off',ICON.deal,'สิทธิ 40 บาทตลอดวัน ถูกกว่าสำหรับเส้นทางนี้',`เที่ยวนี้ ${day.net} บาท ไปกลับวันเดียวกันรวม 40 บาท`,'เปลี่ยน','day'):'')
+    :cpn(1,'day',ICON.check,'ใช้สิทธิ 40 บาทตลอดวันแล้ว',(day.refund?`จ่ายที่ประตู ${day.gate} บาท ได้คืน ${day.refund} บาทในเป๋าตัง `:'')+(day.net>=40?'เที่ยวต่อไปวันนี้บนสายสีแดงและม่วงไม่ต้องจ่ายเพิ่ม':`วันนี้นั่งสายสีแดงและม่วงต่อ จ่ายเพิ่มรวมไม่เกิน ${40-day.net} บาท`),'ยกเลิก');
+  else if(!PREF.cap) coupon=(cap?cpn(0,'trip',ICON.deal,`สิทธิ 17–45 บาท <span class="cp-save">ลด ${cap.save} บาท</span>`,'แบบที่ 1 · บัตร EMV ที่ลงทะเบียนในเป๋าตัง','ใช้สิทธิ','ใช้สิทธิ 17–45 บาท'):'')
+    +(day?cpn(0,'day',ICON.deal,`สิทธิ 40 บาทตลอดวัน <span class="cp-save">ไปกลับลด ${day.save} บาท</span>`,'แบบที่ 2 · สายสีแดงและม่วง ไปกลับวันเดียวกันจ่ายรวม 40 บาท','ใช้สิทธิ','ใช้สิทธิ 40 บาทตลอดวัน'):'');
+  else{const o=PREF.cap==='trip'?day:cap, on=PLANS[PREF.cap], other=PREF.cap==='trip'?PLANS.day:PLANS.trip;
+    if(o) coupon=cpn(0,'off',ICON.deal,`เลือกสิทธิ ${on.name} ไว้ ใช้กับเส้นทางนี้ไม่ได้`,`สิทธิ ${other.name} ${PREF.cap==='trip'?'ไปกลับ':''}ลดได้ ${o.save} บาท`,'เปลี่ยน',PREF.cap==='trip'?'day':'trip');}
   // who pays, and the cards they pay with, each drawn as a small card; then a way to change them
   const usedIds=missing||walkOnly?[]:[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.card))];   // a 0 baht part is a walk: no card
   const ibtn=notes.length?`<button class="ibtn${warnN?' warn':''}" id="pinfo" aria-haspopup="dialog">${warnN?ICON.warn:ICON.info}${warnN?'อ่านก่อน':'รายละเอียด'}</button>`:'';
@@ -345,7 +367,7 @@ function renderSheet(fresh){
   const detailsHtml=()=>{let details='';
     details+=`<h4>${ICON.train}วิธีเดินทาง</h4>`+(rt?stripHtml(rt,missing?null:pf):'');
     if(!missing){
-      if(pf.parts.length>1)details+=`<h4>${ICON.coins}ค่าโดยสารแต่ละช่วง</h4><div class="box">${pf.parts.map(x=>`<div class="fr"><span><b>${x.op}</b> ${ST[x.from].th} ถึง ${ST[x.to].th}<small>${CARDNAME[x.card]}</small></span><span class="num">${x.price} บาท</span></div>`).join('')}<div class="fr tot"><span>รวม</span><span class="num">${pf.total!=null?pf.total+' บาท':'—'}</span></div></div>`;
+      if(pf.parts.length>1)details+=`<h4>${ICON.coins}ค่าโดยสารแต่ละช่วง</h4><div class="box">${pf.parts.map(x=>`<div class="fr"><span><b>${x.op}</b> ${ST[x.from].th} ถึง ${ST[x.to].th}<small>${CARDNAME[x.card]}</small></span><span class="num">${x.price} บาท</span></div>`).join('')}${capUsed&&used.refund?`<div class="fr"><span>ได้คืนจากสิทธิ ${plan.name}<small>เข้าเป๋าตังภายใน 3 วัน</small></span><span class="num">−${used.refund} บาท</span></div>`:''}<div class="fr tot"><span>รวม</span><span class="num">${pf.total!=null?pf.total+' บาท':'—'}</span></div></div>`;
       details+=`<hr class="sep"><h4>${ICON.coins}ราคาทุกประเภท</h4><div class="types" style="--lc:${lc}">${TYPES.map(([n,k])=>`<div class="ty${k===PREF.who?' on':''}">${TYI[k]}<span class="ty-n">${n}</span><span class="ty-p"><b>${t[k]==null?'—':t[k]}</b> บาท</span></div>`).join('')}</div>`;
     }
     // where the prices of the systems ridden come from
@@ -355,7 +377,8 @@ function renderSheet(fresh){
     details+=`<details class="how"><summary>${ICON.pinpt}ที่มาของราคา${ICON.chev}</summary><p class="note">${A.op==='BTS'&&r.kind==='direct'?'BTS ไม่มีราคาเด็ก ':''}เส้นทางที่แสดงเป็นการประมาณ บางคู่สถานีผู้ให้บริการอาจคิดราคาจากเส้นทางอื่น ${src.join(' ')}</p></details>`+
       `<a class="tlink" href="table.html?from=${A.id}">${ICON.ext}<span>ดูราคาจาก${A.th}ไปทุกสถานี</span>${ICON.right}</a>`;
     return details;};
-  body.innerHTML=ticket+pay+warn+sum+more+(expanded?detailsHtml():'');
+  body.innerHTML=ticket+coupon+pay+warn+sum+more+(expanded?detailsHtml():'');
+  body.querySelectorAll('.cp-b').forEach(b=>b.onclick=()=>{PREF.cap=b.dataset.plan;savePref();render();});
   if(!expanded)warmLater(detailsHtml);
   $('#more').onclick=toggleExpand; const pl=$('#prefl'); if(pl)pl.onclick=openPref;
   const ib=$('#pinfo'); if(ib)ib.onclick=()=>openInfo(notes,missing?null:pf,price);
@@ -503,10 +526,36 @@ function openInfo(notes,pf,price){
   const parts=pf?pf.parts.filter(x=>x.price>0):[];
   openModal('รายละเอียดราคา',`<div class="mh"><h2>รายละเอียดราคา</h2><button class="x" id="iclose" aria-label="ปิด">${ICON.close}</button></div>`+
     `<div class="itot"><span>ราคา${who()[1]}</span><span><b>${price!=null?price:'—'}</b> บาท</span></div>`+
-    (parts.length?`<ol class="iparts">${parts.map(x=>`<li>${miniCard(x.card)}<span class="ip-r"><b>${x.op}</b> ${ST[x.from].th} → ${ST[x.to].th}</span><span class="ip-p"><b>${x.price}</b> บาท</span></li>`).join('')}</ol>`:'')+
+    (parts.length?`<ol class="iparts">${parts.map(x=>`<li>${miniCard(x.card)}<span class="ip-r"><b>${x.op}</b> ${ST[x.from].th} → ${ST[x.to].th}</span><span class="ip-p"><b>${x.price}</b> บาท</span></li>`).join('')}${[[pf.cap,PLANS.trip],[pf.day,PLANS.day]].filter(([c])=>c&&c.used&&c.refund).map(([c,k])=>`<li class="ip-cap"><span class="cp-i">${ICON.deal}</span><span class="ip-r">ได้คืนจากสิทธิ ${k.name}</span><span class="ip-p"><b>−${c.refund}</b> บาท</span></li>`).join('')}</ol>`:'')+
     notes.map(([w,h,s])=>`<div class="inote${w?' warn':''}">${w?ICON.warn:ICON.info}<div><b>${h}</b><p>${s}</p></div></div>`).join('')+
     `<div class="mfoot"><button class="btn primary" id="idone2">เข้าใจแล้ว</button></div>`);
   $('#iclose').onclick=closeModal; $('#idone2').onclick=closeModal;
+}
+// the menu's (i): what the app is, where its data comes from, and who made it
+function openAbout(){
+  const ext=(h,t)=>`<a href="${h}" target="_blank" rel="noopener">${t}</a>`;
+  openModal('เกี่ยวกับแอป',`<div class="mh"><h2>เกี่ยวกับแอป</h2><button class="x" id="aclose" aria-label="ปิด">${ICON.close}</button></div>
+  <p class="msub">Next Station แผนที่ค่าโดยสารรถไฟฟ้ากรุงเทพฯ แตะสถานีต้นทางและปลายทาง แล้วดูราคาตามบัตรที่คุณมี</p>
+  <div class="inote warn">${ICON.warn}<div><b>ไม่ใช่แอปทางการ</b><p>แอปนี้ไม่ใช่แอปของผู้ให้บริการรายใด ราคาที่แสดงใช้เพื่อวางแผนเท่านั้น ราคาจริงให้ยึดตามที่สถานีและประกาศของผู้ให้บริการ</p></div></div>
+  <h3>ที่มาของข้อมูล</h3>
+  <ul class="about">
+    <li>${sourceNote(D)}</li>
+    <li>${UI.srtArlNote}</li>
+    <li>${UI.brtNote}</li>
+    <li>ราคาข้ามระบบคือราคาของแต่ละระบบบวกกัน ไม่ใช่ราคาที่ผู้ให้บริการประกาศ</li>
+    <li>ค่าโดยสารร่วม 17–45 บาท และ 40 บาทตลอดวัน ตามข่าวประกาศมาตรการปี 2570 รายละเอียดอาจเปลี่ยนตามประกาศจริง</li>
+  </ul>
+  <h3>เครดิต</h3>
+  <ul class="about">
+    <li>แผนที่เส้นทาง: แผนที่รถไฟฟ้าบีทีเอส (${ext('https://www.bts.co.th','bts.co.th')}) ลงวันที่ 14 พ.ค. 2568 ลิขสิทธิ์เป็นของเจ้าของแผนที่</li>
+    <li>ราคาและเวลาเดินทาง: เว็บไซต์ ${ext('https://www.bts.co.th/routemap.html','BTS')} และ ${ext('https://metro.bemplc.co.th/Fare-Calculation','BEM')}</li>
+    <li>ฟอนต์: IBM Plex Sans Thai และ IBM Plex Sans Thai Looped (${ext('fonts/OFL.txt','SIL Open Font License 1.1')})</li>
+    <li>ปุ่มเมนูและปุ่มสลับธีม ดัดแปลงจาก Uiverse.io โดย JulanDeAlb และ andrew-demchenk0 (MIT License)</li>
+  </ul>
+  <h3>ผู้จัดทำ</h3>
+  <p class="about-by">จัดทำโดย ${ext('https://github.com/thanakorn-official','thanakorn-official')}<br>© 2026 thanakorn-official สงวนลิขสิทธิ์ (All rights reserved) ห้ามคัดลอก แก้ไข หรือเผยแพร่ซ้ำโดยไม่ได้รับอนุญาต ส่วนที่เป็นของผู้อื่นตามรายการเครดิตเป็นไปตามลิขสิทธิ์ของเจ้าของแต่ละราย</p>
+  <div class="mfoot"><button class="btn primary" id="adone">ปิด</button></div>`);
+  $('#aclose').onclick=closeModal; $('#adone').onclick=closeModal;
 }
 // the dialog's ways to pay, by kind; each drawn after the real card or token (not a copy of it) with the lines it works on
 const PAYGROUPS=[['บัตรใช้ประจำ','ใช้ได้หลายเที่ยว ราคาตามประเภทผู้โดยสาร',['bts_stored','mrt_card']],
@@ -514,6 +563,7 @@ const PAYGROUPS=[['บัตรใช้ประจำ','ใช้ได้ห�
   ['ซื้อที่สถานี','ใช้ได้เที่ยวเดียว ซื้อก่อนขึ้นรถ',['bts_single','mrt_token']]];
 const PAYUSE={bts_stored:[['1','BTS'],['BRT','BRT']],bts_single:[['1','BTS']],mrt_card:[['BL','MRT']],mrt_token:[['BL','MRT']],
   emv:[['BL','MRT'],['5','ชมพู'],['4','เหลือง']]};
+if(today()>='2027-01-01')PAYUSE.emv=[['BL','MRT'],['1','BTS'],['5','ชมพู'],['4','เหลือง']];   // BTS Green and Gold take bank cards from 1 Jan 2027
 const WAVES='<svg class="nfc" viewBox="0 0 16 16"><path d="M5 4.5a5 5 0 0 1 0 7M8 2.8a8 8 0 0 1 0 10.4M11 1a11 11 0 0 1 0 14"/></svg>';
 const ART={
   bts_stored:`<i class="ears"><i></i><i></i></i><b class="wm">rabbit</b>${WAVES}`,
@@ -543,6 +593,7 @@ function openPref(){
 theme.on(()=>mbox.querySelectorAll('.use i').forEach(i=>i.style.setProperty('--c',PAL[i.dataset.l].ring)));
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
 $('#prefbtn').onclick=openPref;
+$('#aboutbtn').innerHTML=ICON.info; $('#aboutbtn').onclick=()=>{setMenu(false);openAbout();};
 /* the menu (cards, theme): opens beside its button; a tap elsewhere or Escape closes it */
 const menu=$('#menu'), menubtn=$('#menubtn');
 function setMenu(open){menu.classList.toggle('open',open);menubtn.setAttribute('aria-expanded',String(open));$('#mitems').inert=!open;}

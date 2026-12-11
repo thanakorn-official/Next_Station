@@ -13,7 +13,7 @@
   --text:"NS Text","Sarabun","Noto Sans Thai Looped","Leelawadee UI","Thonburi",system-ui,sans-serif;
   --display:"NS Display","NS Text","Noto Sans Thai","Leelawadee UI","Thonburi",system-ui,sans-serif;
   --page:#ffffff;--surface:#ffffff;--sunken:#eef2f7;--ink:#15213b;--ink-2:#4b5772;--rule:#d8dee9;--press:#15213b12;
-  --primary:#15213b;--on-primary:#ffffff;--warn:#8a4300;--warn-bg:#fff2dc;--focus:#2b6cff;
+  --primary:#15213b;--on-primary:#ffffff;--warn:#8a4300;--warn-bg:#fff2dc;--deal:#c03a12;--deal-bg:#fff0e8;--focus:#2b6cff;
   --shadow:0 1px 2px #15213b1a,0 8px 24px #15213b26;
   --ease:cubic-bezier(.2,.8,.2,1);
   --safe-t:env(safe-area-inset-top,0px);--safe-b:env(safe-area-inset-bottom,0px);
@@ -21,7 +21,7 @@
 }
 :root[data-theme=dark]{
   --page:#10182b;--surface:#18223a;--sunken:#111a2e;--ink:#eef2fa;--ink-2:#aab5cb;--rule:#2d3a58;--press:#ffffff14;
-  --primary:#eef2fa;--on-primary:#15213b;--warn:#ffc46b;--warn-bg:#3b2d14;--focus:#8fb0ff;
+  --primary:#eef2fa;--on-primary:#15213b;--warn:#ffc46b;--warn-bg:#3b2d14;--deal:#ffb08a;--deal-bg:#3a2218;--focus:#8fb0ff;
   --shadow:0 1px 2px #0009,0 10px 28px #000a;
   color-scheme:dark;
 }

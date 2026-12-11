@@ -74,12 +74,14 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .mitems{display:flex;align-items:center;gap:12px}
 .mitems>*{opacity:0;visibility:hidden;translate:52px 0;scale:.6;transition:opacity .2s,translate .35s var(--ease),scale .35s var(--ease),visibility 0s .35s}
 .mitems>:nth-last-child(2){translate:104px 0}
-.mitems>:nth-last-child(3){translate:156px 0}   /* all tuck in behind the menu button */
+.mitems>:nth-last-child(3){translate:156px 0}
+.mitems>:nth-last-child(4){translate:208px 0}   /* all tuck in behind the menu button */
 .mitems>[hidden]{display:none}
 .hamburger{z-index:1}
 .menu.open .mitems>*{opacity:1;visibility:visible;translate:0;scale:1;transition:opacity .2s,translate .35s var(--ease),scale .35s var(--ease)}
 .menu.open .mitems>:nth-last-child(2){transition-delay:.04s}
 .menu.open .mitems>:nth-last-child(3){transition-delay:.08s}
+.menu.open .mitems>:nth-last-child(4){transition-delay:.12s}
 .rbtn{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:2px solid var(--ink);border-radius:50%;background:var(--surface);color:var(--ink);box-shadow:4px 4px var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rbtn:active{box-shadow:0 0 var(--ink);transform:translate(3px,3px)}
 .rbtn:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
@@ -180,6 +182,26 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .tk-fare{border-left:2px dashed var(--rule);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:10px 6px}
 .fare-n{font:600 44px/1 var(--display);letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 .tk-unit{font-size:14.5px;color:var(--ink-2);margin-top:5px}
+.fare-old{font:500 16px/1 var(--display);color:var(--ink-2);margin-bottom:3px;font-variant-numeric:tabular-nums}
+/* the common fare, drawn like a discount coupon */
+.coupon{display:flex;align-items:center;gap:10px;margin:-2px 0 10px;padding:9px 10px 9px 10px;border:1.5px dashed var(--deal);border-radius:14px;background:var(--deal-bg);color:var(--ink)}
+.coupon.new{animation:rise .34s .06s var(--ease) both}
+.cp-i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--deal);color:var(--deal-bg)}
+.cp-i .i{width:20px;height:20px}
+.cp-t{flex:1;min-width:0;display:grid;gap:1px}
+.cp-t b{font:600 15.5px/1.35 var(--display)}
+.cp-t small{font-size:13.5px;line-height:1.35;color:var(--ink-2)}
+.cp-save{color:var(--deal);white-space:nowrap}
+.cp-b{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--deal);color:var(--deal-bg);font:600 14.5px/1 var(--text);cursor:pointer}
+.coupon.on .cp-b{background:transparent;color:var(--deal);border:1.5px solid var(--deal)}
+.coupon+.coupon{margin-top:-2px}
+.coupon.off{border-color:var(--rule);background:var(--surface)}
+.coupon.off .cp-i{background:var(--ink-2);color:var(--surface)}
+.coupon.off .cp-b{background:transparent;color:var(--ink);border:1.5px solid var(--ink-2)}
+.cp-b:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.ip-cap{color:var(--deal)}
+.ip-cap .cp-i{width:26px;height:26px}
+.ip-cap .cp-i .i{width:16px;height:16px}
 /* who pays and with what: the chosen cards, drawn small */
 .who{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:0 0 10px;padding:10px 10px 10px 14px;border:1.5px solid var(--rule);border-radius:16px}
 .who-h{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px}
@@ -437,6 +459,10 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .sp-name{display:grid;justify-items:center;font:600 26px/1.2 var(--display);color:var(--ink);letter-spacing:-.01em;opacity:0;translate:0 10px;animation:sp-up .45s 1.05s var(--ease) forwards}
 .sp-name small{margin-top:4px;font:400 14.5px/1.4 var(--text);color:var(--ink-2)}
 .sp-by{position:absolute;left:0;right:0;bottom:calc(28px + var(--safe-b,0px));text-align:center;font:400 13px/1.4 var(--text);color:var(--ink-2);opacity:0;translate:0 10px;animation:sp-up .45s 1.2s var(--ease) forwards}
+.about{margin:0;padding-left:20px;font-size:14.5px;line-height:1.6;color:var(--ink-2)}
+.about li+li{margin-top:4px}
+.about a,.about-by a{color:var(--ink);text-decoration:underline;text-underline-offset:2px}
+.about-by{margin:0;font-size:14.5px;line-height:1.6;color:var(--ink-2)}
 .credit{margin:18px 0 0;text-align:center;font-size:13px;color:var(--ink-2)}
 .credit a{color:inherit;text-decoration:underline;text-underline-offset:2px}
 .sp-bar{width:120px;height:4px;border-radius:2px;background:var(--rule);overflow:hidden;opacity:0;animation:sp-fade .3s 1.3s forwards}

@@ -169,6 +169,48 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await ctx.close();
 }
 
+/* ---------- the common fare 17-45 baht: a coupon on the trip, from 1 Jan 2027 ---------- */
+{
+  const ctx = await b.newContext({ ...phone, colorScheme: 'light' }), p = await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.goto(srv.url + '?from=E4&to=A1&today=2026-12-31'); await p.waitForTimeout(600);
+  ok(!(await p.$('.coupon')) && (await text(p, '.fare-n')) === '52', 'no coupon before 1 Jan 2027');
+  await p.goto(srv.url + '?from=E4&to=A1&today=2027-01-10'); await p.waitForTimeout(600);
+  ok((await text(p, '.coupon')).includes('ลด 7 บาท') && (await text(p, '.fare-n')) === '52', 'in 2027 the trip offers the common fare', await text(p, '.coupon'));
+  await p.click('.cp-b[data-plan=trip]'); await p.waitForTimeout(300);
+  ok((await text(p, '.fare-n')) === '45' && (await text(p, '.fare-old')) === '52' && (await text(p, '.coupon')).includes('ได้คืน 7 บาท'), 'applying it: 45 baht, 52 struck through, 7 refunded', await text(p, '.coupon'));
+  await p.click('#pinfo'); await p.waitForTimeout(300);
+  ok((await text(p, '.iparts')).includes('−7') && (await text(p, '#mbox')).includes('เป๋าตัง'), 'the price card lists the refund and the conditions');
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.goto(srv.url + '?from=E4&to=A1&today=2027-01-10'); await p.waitForTimeout(600);
+  ok((await text(p, '.fare-n')) === '45', 'the choice is remembered');
+  await p.goto(srv.url + '?from=RN10&to=PP01&today=2027-01-10'); await p.waitForTimeout(600);
+  ok((await text(p, '.coupon.off')).includes('40 บาทตลอดวัน') && (await text(p, '.fare-n')) === '45', 'with plan 1 chosen, a Red/Purple trip points to plan 2', await text(p, '.coupon'));
+  await p.click('.coupon.off .cp-b'); await p.waitForTimeout(300);
+  ok((await text(p, '.fare-n')) === '40' && (await text(p, '.coupon.on')).includes('40 บาทตลอดวัน') && (await text(p, '.fare-old')) === '84', 'switching to plan 2: 40 baht for the day, 84 struck through', await text(p, '.coupon'));
+  await p.click('.coupon.on .cp-b'); await p.waitForTimeout(300);
+  ok((await p.$$('.coupon')).length === 2 && (await text(p, '.fare-n')) === '84', 'cancelling offers both plans again');
+  await p.goto(srv.url + '?from=E4&to=A1&today=2027-01-10'); await p.waitForTimeout(600);
+  ok((await text(p, '.fare-n')) === '52' && (await text(p, '.cp-b')) === 'ใช้สิทธิ', 'cancelled: back to 52');
+  ok(errs.length === 0, 'no errors with the coupon', errs.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- the menu's about dialog: data sources and credits ---------- */
+{
+  const ctx = await b.newContext({ ...phone, colorScheme: 'light' }), p = await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.goto(srv.url); await p.waitForTimeout(600);
+  await p.click('#menubtn'); await p.waitForTimeout(450);
+  await p.click('#aboutbtn'); await p.waitForTimeout(350);
+  const t = await text(p, '#mbox');
+  ok(t.includes('เกี่ยวกับแอป') && t.includes('ไม่ใช่แอปทางการ') && t.includes('thanakorn-official') && t.includes('SIL Open Font License'), 'the about dialog has the disclaimer, sources and credits');
+  ok(await p.$eval('#menubtn', e => e.getAttribute('aria-expanded')) === 'false', 'opening it closes the menu');
+  await p.click('#adone'); await p.waitForTimeout(300);
+  ok(errs.length === 0, 'no errors in the about dialog', errs.join(' | '));
+  await ctx.close();
+}
+
 /* ---------- the map picture fails to load, then loads on retry ---------- */
 {
   const ctx = await b.newContext({ ...phone, colorScheme: 'light' }), p = await ctx.newPage();

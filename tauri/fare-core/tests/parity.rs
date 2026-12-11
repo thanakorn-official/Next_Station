@@ -51,6 +51,14 @@ fn normalize(p: &Plan, prefs: &[Pref], who: &[String], a: &str, b: &str) -> Case
                 }
                 let q = net().price_for(f, pr);
                 let parts = q.parts.iter().map(|x| format!("{}:{}:{}", x.op, x.card, x.price)).collect::<Vec<_>>().join(" ");
+                let parts = match &q.cap {
+                    Some(c) => format!("{parts} cap:{}:{}:{}:{}:{}", c.save, c.gate, c.net, c.refund, c.used),
+                    None => parts,
+                };
+                let parts = match &q.day {
+                    Some(c) => format!("{parts} day:{}:{}:{}:{}:{}", c.save, c.gate, c.net, c.refund, c.used),
+                    None => parts,
+                };
                 Some((q.total, parts, q.missing.join(" ")))
             })
             .collect(),
