@@ -1,0 +1,28 @@
+Copyright (c) 2026 thanakorn-official
+All rights reserved.
+
+This repository and its contents, including the source code, the prepared
+data, the map overlays, the design and the artwork made for Next Station,
+are the property of thanakorn-official.
+
+No permission is granted to copy, modify, merge, publish, distribute,
+sublicense or sell any part of this project, or to use it to create
+derivative works, without prior written permission from the copyright holder.
+Viewing the source on GitHub and forking it within GitHub, as allowed by the
+GitHub Terms of Service, does not grant any of the rights above.
+
+Third-party material keeps its own copyright and license:
+- IBM Plex Sans Thai and IBM Plex Sans Thai Looped: SIL Open Font License 1.1
+  (app/fonts/OFL.txt)
+- Code snippets marked with an MIT License notice in the source files
+- The BTS route map and the fares published by the operators belong to their
+  respective owners
+
+---
+
+สงวนลิขสิทธิ์ © 2026 thanakorn-official
+
+ห้ามคัดลอก แก้ไข เผยแพร่ซ้ำ จำหน่าย หรือนำส่วนใดของโปรเจกต์นี้ไปใช้หรือดัดแปลง
+โดยไม่ได้รับอนุญาตเป็นลายลักษณ์อักษรจากเจ้าของลิขสิทธิ์ ส่วนที่เป็นของบุคคลอื่น
+(ฟอนต์ โค้ดที่ระบุ MIT License แผนที่และข้อมูลราคาของผู้ให้บริการ)
+เป็นไปตามลิขสิทธิ์และสัญญาอนุญาตของเจ้าของแต่ละราย
