@@ -2,7 +2,9 @@
 
 แผนที่ค่ารถไฟฟ้าในกรุงเทพฯ ทั้ง BTS, MRT, รถไฟฟ้าสายสีแดง, แอร์พอร์ต เรล ลิงก์ และ BRT สาทร–ราชพฤกษ์ แตะสถานีที่จะขึ้นกับสถานีที่จะลงบนแผนที่ แล้วดูค่าโดยสารตามบัตรที่ถืออยู่ พร้อมเส้นทาง จุดเปลี่ยนสาย และราคาของแต่ละระบบ ติดตั้งลงมือถือแล้วใช้ได้แม้ไม่มีอินเทอร์เน็ต
 
-**เปิดใช้งาน:** https://thanakorn-official.github.io/Next_Station/
+<p align="center">
+  <a href="https://thanakorn-official.github.io/Next_Station/"><img src="docs/open-app.png" width="442" alt="เปิดใช้งาน Next Station"></a>
+</p>
 
 <p>
   <img src="docs/screenshots/phone-start.png" width="200" alt="หน้าแรก มีสามขั้นตอน: แตะสถานีที่จะขึ้น แตะสถานีที่จะลง ดูค่าโดยสาร">
@@ -48,7 +50,7 @@
 <img src="docs/screenshots/desktop-light.png" alt="จอคอมพิวเตอร์: แผงด้านซ้าย แผนที่ด้านขวา เส้นทางหมอชิตไปสีลม">
 <img src="docs/screenshots/desktop-dark.png" alt="จอคอมพิวเตอร์ โหมดมืด: เส้นทางวัดพระศรีมหาธาตุไปบางหว้า">
 
-ภาพทั้งหมดถ่ายจากแอปจริงด้วย `npm run shots`
+ภาพทั้งหมดถ่ายจากแอปจริง
 
 ## ข้อมูลและข้อจำกัด
 
@@ -84,48 +86,6 @@ tests/               ทดสอบ end-to-end (Playwright), PWA และอ�
 tauri/               แอปเดสก์ท็อปและมือถือ (Tauri 2) คำนวณราคาด้วย Rust ดู tauri/README.md
 docs/screenshots/    ภาพหน้าจอใน README
 ```
-
-## สำหรับนักพัฒนา
-
-ต้องมี Node.js 20 ขึ้นไป (พัฒนาด้วย 24) ส่วน Python 3 ใช้กับสคริปต์ข้อมูล และ Rust ใช้กับแอป Tauri เท่านั้น
-
-```bash
-npm install
-npx playwright install chromium
-npm run dev        # http://localhost:8080  มือถือที่ต่อ Wi-Fi เดียวกันเปิดผ่าน IP ของเครื่องได้
-```
-
-ต้องเปิดผ่าน http เพราะฟอนต์และ service worker ใช้กับ `file://` ไม่ได้
-
-### ทดสอบ
-
-```bash
-npm test               # end-to-end บนมือถือและเดสก์ท็อป + PWA (ออฟไลน์ การติดตั้ง) ใน Chromium
-npm run test:rust      # Rust fare-core ต้องได้ผลตรงกับ core.js ทุกคู่สถานี
-npm run test:desktop   # เปิดแอปเดสก์ท็อปจริงบน Windows (ต้อง build ก่อน วิธีอยู่หัวไฟล์ tests/tauri.mjs)
-npm run shots          # ถ่ายภาพหน้าจอใหม่ลง docs/screenshots/
-```
-
-GitHub Actions ตั้งไว้ให้รัน `npm test` และ parity test ของ Rust ทุกครั้งที่ push ขึ้น `main` หรือเปิด pull request ([ci.yml](.github/workflows/ci.yml))
-
-### อัปเดตข้อมูล
-
-```bash
-npm run scrape:stations   # รายชื่อสถานี BTS
-npm run scrape:bts        # ราคา BTS ทำต่อจากที่ค้างได้ ตั้ง ALL=1 เพื่อเก็บทุกคู่
-npm run scrape:mrt        # ราคา MRT
-npm run build             # data/*.jsonl -> app/js/data.js และ CSV แล้วเปลี่ยนเวอร์ชันแคชของ service worker
-```
-
-ราคาสายสีแดง แอร์พอร์ต เรล ลิงก์ และ BRT แก้ใน `data/srt_fares.json`, `data/arl_fares.json`, `data/brt_fares.json` แล้วรัน `npm run build`
-
-แผนที่: `npm run map` สร้างภาพและ tiles จาก `data/map/theskytrain_map.pdf` ส่วน `npm run coords` เขียนพิกัดสถานี (`tools/coords.py`) และลากเส้นรางระหว่างสถานีจากแผนที่ (`tools/track.py`) ทั้งสองคำสั่งต้องติดตั้ง `pip install -r tools/requirements.txt` ก่อน
-
-ทุกครั้งที่แก้ไฟล์ใน `app/` ให้รัน `npm run build` เพื่อให้แอปที่ติดตั้งไว้แล้วได้เวอร์ชันใหม่
-
-## Deploy
-
-push ขึ้น `main` แล้ว GitHub Actions จะ deploy โฟลเดอร์ `app/` ขึ้น GitHub Pages ([pages.yml](.github/workflows/pages.yml)) ถ้าเป็น repo ใหม่ ต้องตั้ง Settings → Pages → Source เป็น "GitHub Actions" ก่อนครั้งแรก
 
 ## เครดิต
 
