@@ -142,17 +142,18 @@ button:active{transform:scale(.985)}
 #sbody{padding:2px 18px calc(16px + var(--safe-b));overflow:auto;overscroll-behavior:contain}
 
 /* guide: the three steps, the current one highlighted */
-.guide{list-style:none;margin:2px 0 12px;padding:0;display:grid;gap:4px}
-.guide li{display:flex;gap:12px;align-items:flex-start;padding:10px;border:1px solid var(--rule);border-radius:12px;background:var(--sunken);color:var(--ink)}
+.guide{list-style:none;margin:2px 0 12px;padding:0;display:grid;gap:6px}
+.guide li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px;align-items:center;min-height:74px;padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--sunken);color:var(--ink)}
 .guide li.now{border-color:var(--focus)}
 .guide li.done{color:var(--ink)}
-.gn{flex:none;width:28px;height:28px;margin-top:1px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--primary);background:var(--primary);color:var(--on-primary);font:600 14px/1 var(--display)}
+.guide li>div{min-width:0;text-align:left}
+.gn{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--primary);background:var(--primary);color:var(--on-primary);font:600 14px/1 var(--display)}
 .gn .i{width:16px;height:16px;stroke-width:3}
 .guide li.now .gn{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
 .guide li.done .gn{border-color:var(--ink)}
 .gt{font-size:16px}
 .guide li .gt{font:600 17px/1.4 var(--display)}
-.gs{font-size:14.5px;color:var(--ink-2);margin-top:1px}
+.gs{font-size:14.5px;line-height:1.4;color:var(--ink-2);margin-top:1px}
 #srch{position:relative}
 #srch kbd{position:absolute;right:12px;top:50%;translate:0 -50%}
 .recent{display:grid;gap:8px}
