@@ -499,7 +499,7 @@ button:active{transform:scale(.985)}
   .guide li{padding:7px 9px}
   .recent .rt:nth-child(n+3){display:none}
 }
-@media (max-width:899px){.guide .gn{display:none}#fold .chev{display:none}}   /* phones: no step numbers; the handle above is the one arrow */
+@media (max-width:899px){.guide .gn{display:none}.guide li{grid-template-columns:minmax(0,1fr)}#fold .chev{display:none}}   /* phones: no step numbers; the handle above is the one arrow */
 
 /* ---------- wide screens: panel on the left, map on the right ---------- */
 @media (min-width:900px){

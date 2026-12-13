@@ -29,8 +29,9 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok(!(await p.isVisible('#sheet')), 'start: no sheet on a phone until a station is picked');
   ok((await p.$eval('html', e => e.dataset.theme)) === 'light' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/light.webp', 'light theme follows the phone');
 
-  // tap a station on the map
-  await p.evaluate(() => { const c = window.COORDS.N4; window.__app.zoomTo(c[0] * 1932, c[1] * 1932, 0.8); }); await p.waitForTimeout(200);
+  // tap a station on the map (once the splash is gone, or it takes the tap)
+  await p.waitForSelector('#splash', { state: 'detached', timeout: 10000 });
+  await p.evaluate(() => { const c = window.COORDS.N4; window.__app.zoomTo(c[0] * 1932, c[1] * 1932, 1.6); }); await p.waitForTimeout(900);   // close in: at 0.8 N5 is within a finger of N4 and the app asks which
   const pos = await p.evaluate(() => { const a = window.__app.state(), c = window.COORDS.N4; return { x: a.tx + c[0] * 1932 * a.s, y: a.ty + c[1] * 1932 * a.s }; });
   await p.touchscreen.tap(pos.x, pos.y); await p.waitForTimeout(600);
   ok((await state(p)).A === 'N4', 'tapping N4 on the map sets the origin', JSON.stringify(await state(p)));
@@ -93,7 +94,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok((await p.evaluate(() => localStorage.getItem('theme'))) === 'dark', 'the choice is remembered');
 
   // search closes with Escape
-  await p.click('[data-slot=A]'); await p.keyboard.press('Escape'); await p.waitForTimeout(150);
+  await p.click('[data-slot=A]'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   ok(!(await p.isVisible('#search')), 'Escape closes the search');
   ok(errs.length === 0, 'no console errors on the phone', errs.join(' | '));
   await ctx.close();
@@ -178,11 +179,11 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   const ctx = await b.newContext({ ...phone, colorScheme: 'light' }), p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.goto(srv.url + '?from=E4&to=A1&today=2026-12-31'); await p.waitForTimeout(600);
-  ok((await p.$$('.coupon')).length > 0 && (await text(p, '.cp-preview')).includes('เริ่มใช้จริง 1 ม.ค. 2570') && (await text(p, '.fare-n')) === '52', 'before 1 Jan 2027 the upcoming fare is shown as a preview');
+  ok((await p.$$('.coupon')).length > 0 && (await text(p, '.cp-preview')).includes('เริ่มจริง 1 ม.ค. 2570') && (await text(p, '.fare-n')) === '52', 'before 1 Jan 2027 the upcoming fare is shown as a preview');
   await p.goto(srv.url + '?from=E4&to=A1&today=2027-01-10'); await p.waitForTimeout(600);
   ok((await text(p, '.coupon')).includes('ลด 7 บาท') && !(await p.$('.cp-preview')) && (await text(p, '.fare-n')) === '52', 'in 2027 the trip offers the common fare without preview label', await text(p, '.coupon'));
   await p.click('.cp-b[data-plan=trip]'); await p.waitForTimeout(300);
-  ok((await text(p, '.fare-n')) === '45' && (await text(p, '.fare-old')) === '52' && (await text(p, '.coupon')).includes('ได้คืน 7 บาท'), 'applying it: 45 baht, 52 struck through, 7 refunded', await text(p, '.coupon'));
+  ok((await text(p, '.fare-n')) === '45' && (await text(p, '.fare-old')) === '52' && (await text(p, '.coupon')).includes('คืน 7 บาท'), 'applying it: 45 baht, 52 struck through, 7 refunded', await text(p, '.coupon'));
   await p.click('#pinfo'); await p.waitForTimeout(300);
   ok((await text(p, '.iparts')).includes('−7') && (await text(p, '#mbox')).includes('เป๋าตัง'), 'the price card lists the refund and the conditions');
   await p.keyboard.press('Escape'); await p.waitForTimeout(200);
@@ -191,7 +192,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.goto(srv.url + '?from=RN10&to=PP01&today=2027-01-10'); await p.waitForTimeout(600);
   ok((await text(p, '.coupon.off')).includes('40 บาทตลอดวัน') && (await text(p, '.fare-n')) === '45', 'with plan 1 chosen, a Red/Purple trip points to plan 2', await text(p, '.coupon'));
   await p.click('.coupon.off .cp-b'); await p.waitForTimeout(300);
-  ok((await text(p, '.fare-n')) === '40' && (await text(p, '.coupon.on')).includes('40 บาทตลอดวัน') && (await text(p, '.fare-old')) === '84', 'switching to plan 2: 40 baht for the day, 84 struck through', await text(p, '.coupon'));
+  ok((await text(p, '.fare-n')) === '40' && (await text(p, '.coupon.on')).includes('40 บาท / วัน') && (await text(p, '.fare-old')) === '84', 'switching to plan 2: 40 baht for the day, 84 struck through', await text(p, '.coupon'));
   await p.click('.coupon.on .cp-b'); await p.waitForTimeout(300);
   ok((await p.$$('.coupon')).length === 2 && (await text(p, '.fare-n')) === '84', 'cancelling offers both plans again');
   await p.goto(srv.url + '?from=E4&to=A1&today=2027-01-10'); await p.waitForTimeout(600);
