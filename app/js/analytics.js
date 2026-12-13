@@ -1,7 +1,6 @@
 // Optional privacy-friendly usage statistics via GoatCounter.
-// After creating a GoatCounter site, set this to its count endpoint, for example:
-// https://next-station.goatcounter.com/count
-const GOATCOUNTER_ENDPOINT = '';
+// Count endpoint for the Next Station site in GoatCounter.
+const GOATCOUNTER_ENDPOINT = 'https://thanakorn.goatcounter.com/count';
 
 if (GOATCOUNTER_ENDPOINT) {
   const tracker = document.createElement('script');
