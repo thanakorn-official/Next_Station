@@ -349,19 +349,19 @@ function renderSheet(fresh){
     `<div class="tk-stop"><span class="mk b"></span><span class="tk-name">${B.th} ${code(B.id)}</span></div></div>`+
     `<div class="tk-fare" aria-label="${price!=null?`ค่าโดยสาร ${price} บาท${capUsed&&was>price?` หลังใช้สิทธิ จากราคาเต็ม ${was} บาท`:''}`:'ยังไม่มีราคา'}">${capUsed&&was>price?`<s class="fare-old">${was}</s>`:''}<div class="fare-n">${price!=null?price:'—'}</div><div class="tk-unit">บาท</div></div></div>`;
   // Offer each useful plan. Once the user picks one, keep a switcher visible so they can change it on any route.
-  const previewNote=today()<'2027-01-01'?'<span class="cp-preview">ตัวอย่างล่วงหน้า · เริ่มใช้จริง 1 ม.ค. 2570</span>':'';
+  const previewNote=today()<'2027-01-01'?'<span class="cp-preview">ตัวอย่างในแอป · เริ่มจริง 1 ม.ค. 2570</span>':'';
   const cpn=(on,k,icon,t,small,btn,label)=>`<div class="coupon${on?' on':''}${k==='off'?' off':''}${fresh?' new':''}"><span class="cp-i">${icon}</span><div class="cp-t"><b>${t}</b><small>${small}${previewNote}</small></div><button class="cp-b" data-plan="${k==='off'?label:on?'':k}" aria-pressed="${!!on}"${label&&k!=='off'?` aria-label="${label}"`:''}>${btn}</button></div>`;
   let coupon='';
   if(used) coupon=used===cap
-    ?cpn(1,'trip',ICON.check,'ใช้สิทธิ 17–45 บาทแล้ว',`จ่ายที่ประตู ${cap.gate} บาท ได้คืน ${cap.refund} บาทในเป๋าตังภายใน 3 วัน`,'ยกเลิก')
+    ?cpn(1,'trip',ICON.check,'คำนวณแบบ 17–45 บาท / เที่ยว',`จ่าย ${cap.gate} บาท · คืน ${cap.refund} บาทใน G-Wallet ภายใน 3 วัน`,'ยกเลิก')
       +(day&&day.net<price?cpn(0,'off',ICON.deal,'สิทธิ 40 บาทตลอดวัน ถูกกว่าสำหรับเส้นทางนี้',`เที่ยวนี้ ${day.net} บาท ไปกลับวันเดียวกันรวม 40 บาท`,'เปลี่ยน','day'):'')
-    :cpn(1,'day',ICON.check,'ใช้สิทธิ 40 บาทตลอดวันแล้ว',(day.refund?`จ่ายที่ประตู ${day.gate} บาท ได้คืน ${day.refund} บาทในเป๋าตัง `:'')+(day.net>=40?'เที่ยวต่อไปวันนี้บนสายสีแดงและม่วงไม่ต้องจ่ายเพิ่ม':`วันนี้นั่งสายสีแดงและม่วงต่อ จ่ายเพิ่มรวมไม่เกิน ${40-day.net} บาท`),'ยกเลิก');
+    :cpn(1,'day',ICON.check,'คำนวณแบบ 40 บาท / วัน',(day.refund?`จ่าย ${day.gate} บาท · คืน ${day.refund} บาทใน G-Wallet`:'')+(day.net>=40?' · วันนี้แดง/ม่วงไม่จ่ายเพิ่ม':` · วันนี้เหลือ ${40-day.net} บาท`),'ยกเลิก');
   else if(!PREF.cap) coupon=(cap?cpn(0,'trip',ICON.deal,`สิทธิ 17–45 บาท <span class="cp-save">ลด ${cap.save} บาท</span>`,'แบบที่ 1 · บัตร EMV ที่ลงทะเบียนในเป๋าตัง','ใช้สิทธิ','ใช้สิทธิ 17–45 บาท'):'')
     +(day?cpn(0,'day',ICON.deal,`สิทธิ 40 บาทตลอดวัน <span class="cp-save">ไปกลับลด ${day.save} บาท</span>`,'แบบที่ 2 · สายสีแดงและม่วง ไปกลับวันเดียวกันจ่ายรวม 40 บาท','ใช้สิทธิ','ใช้สิทธิ 40 บาทตลอดวัน'):'');
   else{const o=PREF.cap==='trip'?day:cap, on=PLANS[PREF.cap], other=PREF.cap==='trip'?PLANS.day:PLANS.trip;
     if(o) coupon=cpn(0,'off',ICON.deal,`เลือกสิทธิ ${on.name} ไว้ ใช้กับเส้นทางนี้ไม่ได้`,`สิทธิ ${other.name} ${PREF.cap==='trip'?'ไปกลับ':''}ลดได้ ${o.save} บาท`,'เปลี่ยน',PREF.cap==='trip'?'day':'trip');}
   const selectedBenefit=PREF.cap==='trip'?cap:PREF.cap==='day'?day:null;
-  const benefitSwitch=PREF.cap?`<section class="benefit-switch" aria-label="เลือกสิทธิ์ค่าโดยสารร่วม"><div class="benefit-switch-head"><b>สิทธิ์ที่เลือกไว้</b><small>เลือกได้ 1 แบบ</small></div><div class="benefit-options" role="group" aria-label="สลับสิทธิ์ที่ลงทะเบียน"><button class="benefit-option" data-benefit="trip" aria-pressed="${PREF.cap==='trip'}"><b>17–45 บาท / เที่ยว</b><small>${cap?`เที่ยวนี้ประหยัด ${cap.save} บาท`:'ใช้เมื่อค่าเดินทางเกิน 45 บาท'}</small></button><button class="benefit-option" data-benefit="day" aria-pressed="${PREF.cap==='day'}"><b>40 บาท / วัน</b><small>${day?`ไปกลับประหยัด ${day.save} บาท`:'ใช้กับสายสีแดงและสีม่วง'}</small></button></div><small class="benefit-hint">${selectedBenefit?'สิทธิที่เลือกคำนวณให้กับเส้นทางนี้แล้ว':'สิทธิที่เลือกยังไม่ลดค่าโดยสารเส้นทางนี้ ระบบจะแสดงราคาปกติ'}</small></section>`:'';
+  const benefitSwitch=PREF.cap?`<section class="benefit-switch" aria-label="เปรียบเทียบสิทธิ์ค่าโดยสารร่วม"><div class="benefit-switch-head"><b>ลองเปรียบเทียบสิทธิ</b><small>เลือก 1 แบบ</small></div><div class="benefit-options" role="group" aria-label="เลือกสิทธิ์สำหรับคำนวณราคา"><button class="benefit-option" data-benefit="trip" aria-pressed="${PREF.cap==='trip'}"><span class="benefit-icon" aria-hidden="true">↔</span><span><b>17–45 บาท / เที่ยว</b><small>${cap?`ลด ${cap.save} บาทเที่ยวนี้`:'ใช้เมื่อราคาเกิน 45 บาท'}</small></span></button><button class="benefit-option" data-benefit="day" aria-pressed="${PREF.cap==='day'}"><span class="benefit-icon" aria-hidden="true">◷</span><span><b>40 บาท / วัน</b><small>${day?`ลด ${day.save} บาทไปกลับ`:'สายสีแดง + สีม่วง'}</small></span></button></div><small class="benefit-hint">ใช้เทียบราคาเท่านั้น · ลงทะเบียนสิทธิจริงในเป๋าตัง</small></section>`:'';
   if(PREF.cap&&!selectedBenefit&&!coupon)coupon=`<div class="benefit-missing">${PREF.cap==='trip'?'สิทธิ 17–45 บาทใช้เมื่อค่าเดินทางเที่ยวนี้เกิน 45 บาทและช่วยลดราคา':'สิทธิ 40 บาทต่อวันใช้กับการเดินทางบนสายสีแดงและสีม่วง'}</div>`;
   // who pays, and the cards they pay with, each drawn as a small card; then a way to change them
   const usedIds=missing||walkOnly?[]:[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.card))];   // a 0 baht part is a walk: no card
@@ -580,7 +580,7 @@ function openAbout(){
   <div class="mfoot"><button class="btn primary" id="adone">ปิด</button></div>`);
   $('#aclose').onclick=closeModal; $('#adone').onclick=closeModal;
 }
-const ANNOUNCEMENT_KEY='nextstation-read-announcement',ANNOUNCEMENT_VERSION='common-fare-2027-v2';
+const ANNOUNCEMENT_KEY='nextstation-read-announcement',ANNOUNCEMENT_VERSION='common-fare-2027-v3';
 function updateAnnouncementDot(){
   const b=$('#newsbtn'),read=(()=>{try{return localStorage.getItem(ANNOUNCEMENT_KEY)===ANNOUNCEMENT_VERSION;}catch(e){return false;}})();
   b.innerHTML=ICON.deal;b.classList.toggle('unread',!read);
@@ -594,14 +594,17 @@ function openFareAnnouncement(){
   openModal('ประชาสัมพันธ์: วิธีใช้ค่าโดยสารร่วม',`<div class="mh promo-dialog-head"><h2>วิธีใช้ค่าโดยสารร่วม</h2><button class="x" id="newsclose" aria-label="ปิด">${ICON.close}</button></div>
   <div class="promo-intro"><span class="promo-calendar" aria-hidden="true">${ICON.deal}</span><div><b>เริ่มสิทธิ 1 ม.ค. 2570</b><small>ลงทะเบียนในเป๋าตังตั้งแต่ 15 ธ.ค. · เลือก 1 สิทธิ</small></div></div>
   <div class="promo-plans"><div class="promo-plan"><span class="promo-plan-icon" aria-hidden="true">↔</span><div><b>17–45 บาท / เที่ยว</b><small>รถไฟฟ้า 8 สาย · ไม่รวม BRT</small></div></div><div class="promo-plan"><span class="promo-plan-icon" aria-hidden="true">◷</span><div><b>สูงสุด 40 บาท / วัน</b><small>แดง + ม่วง · นร./นศ. 30 บาท</small></div></div></div>
+  <p class="promo-limit">ยืนยันแล้วเปลี่ยนสิทธิหรือบัตรได้รวม 1 ครั้ง</p>
   <section class="promo-cards"><div class="promo-section-head"><b>บัตรที่ร่วมสิทธิ</b><small>ลงทะเบียนบัตรของตัวเอง 1 ใบ</small></div>
-    <div class="promo-bank-grid"><article class="promo-bank">${cardArt('credit','VISA · MC','UNIONPAY · CREDIT')}<span><b>บัตรเครดิต</b><small>Visa, Mastercard, UnionPay<br>ทุกธนาคารไทย</small></span></article>
-      <article class="promo-bank">${cardArt('debit','DEBIT','CONTACTLESS')}<span><b>บัตรเดบิต</b><small>กรุงไทย · UOB · SCB<br>กสิกร · ttb · กรุงศรี</small></span></article></div>
+    <div class="promo-network-list"><div class="promo-network"><span class="promo-network-icon" aria-hidden="true">${ICON.card}</span><span><b>เครดิต</b><small>Visa / Mastercard / UnionPay · ทุกธนาคารไทย</small></span></div>
+      <div class="promo-network"><span class="promo-network-icon" aria-hidden="true">${ICON.card}</span><span><b>เดบิต</b><small>Visa / Mastercard / UnionPay · กรุงไทย, UOB, SCB, กสิกร, ttb, กรุงศรี</small></span></div></div>
     <div class="promo-emv-grid"><div class="promo-emv">${cardArt('mangmoom','แมงมุม','EMV')}<b>แมงมุม EMV</b></div><div class="promo-emv">${cardArt('mrt','MRT','EMV')}<b>MRT EMV</b></div><div class="promo-emv">${cardArt('rabbitvisa','rabbit','VISA')}<b>Rabbit Wallet VISA</b></div></div>
     <p class="promo-prepaid">บัตรเติมเงิน Visa / Mastercard จากธนาคารไทยหรือ e-money ที่ได้รับอนุญาต</p>
-    <p class="promo-rabbit-note">Rabbit ใบเติมเงินทั่วไปไม่ร่วมสิทธิ — ต้องเป็น <b>Rabbit Wallet VISA</b></p>
+    <p class="promo-rabbit-note">Rabbit ทั่วไปไม่ร่วม · ใช้ได้เฉพาะ Rabbit Wallet VISA</p>
   </section>
-  <ol class="promo-steps"><li><span><b>ลงทะเบียนในเป๋าตัง</b><small>ผูกบัตร แล้วเลือก 17–45 บาท/เที่ยว หรือ 40 บาท/วัน</small></span></li><li><span><b>แตะบัตรใบเดิมเข้า–ออก</b><small>ใช้ใบที่ลงทะเบียนทุกช่วง รวมถึงตอนเปลี่ยนสาย</small></span></li><li><span><b>รับเงินคืนใน G-Wallet</b><small>ระบบคืนส่วนต่างตามเงื่อนไข ภายใน 3 วัน</small></span></li></ol>
+  <div class="promo-section-head promo-step-title"><b>วิธีลงทะเบียน</b><small>ทำตาม 4 ขั้นตอน</small></div>
+  <ol class="promo-steps"><li><span><b>เปิดเป๋าตัง → G-Wallet</b><small>ยืนยันตัวตน หากแอปขอ</small></span></li><li><span><b>กดแบนเนอร์มาตรการรถไฟฟ้า</b><small>เลือก 17–45 บาท/เที่ยว หรือ 40 บาท/วัน</small></span></li><li><span><b>ผูกบัตร EMV ของตัวเอง</b><small>กรอกข้อมูลบัตรที่ร่วมรายการ แล้วยืนยันเงื่อนไข</small></span></li><li><span><b>รอผลลงทะเบียนสำเร็จ</b><small>เริ่มใช้ 1 ม.ค. 2570 · แตะบัตรใบเดิมเข้า–ออก</small></span></li></ol>
+  <p class="promo-refund"><span aria-hidden="true">↩</span> เงินส่วนต่างคืนเข้า G-Wallet ภายใน 3 วัน</p>
   <p class="promo-official"><a href="https://www.xn--17-45-ibr5ca7a6l1hkc.th/terms-conditions-consent" target="_blank" rel="noopener">ดูรายชื่อบัตรและเงื่อนไขทางการ ${ICON.ext}</a></p>
   <div class="mfoot"><button class="btn primary" id="newsdone">เข้าใจแล้ว</button></div>`);
   $('#newsclose').onclick=closeModal;$('#newsdone').onclick=closeModal;

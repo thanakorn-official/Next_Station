@@ -203,17 +203,19 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .coupon.off .cp-i{background:var(--ink-2);color:var(--surface)}
 .coupon.off .cp-b{background:transparent;color:var(--ink);border:1.5px solid var(--ink-2)}
 .cp-b:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.benefit-switch{margin:-1px 0 10px;padding:10px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
+.benefit-switch{margin:-1px 0 10px;padding:9px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
 .benefit-switch-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
 .benefit-switch-head b{font:600 14.5px/1.4 var(--display)}
 .benefit-switch-head small,.benefit-option small{font-size:12.5px;line-height:1.4;color:var(--ink-2)}
-.benefit-options{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.benefit-option{min-width:0;min-height:58px;padding:8px 10px;border:1.5px solid var(--rule);border-radius:11px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer}
+.benefit-options{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
+.benefit-option{display:flex;align-items:center;gap:7px;min-width:0;min-height:52px;padding:7px 8px;border:1.5px solid var(--rule);border-radius:11px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer}
 .benefit-option b,.benefit-option small{display:block}
-.benefit-option b{font:600 14px/1.3 var(--display)}
+.benefit-option b{font:600 13px/1.3 var(--display)}
 .benefit-option[aria-pressed=true]{border:2px solid var(--deal);padding:7.5px 9.5px;background:var(--deal-bg)}
 .benefit-option:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.benefit-hint{display:block;margin-top:7px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
+.benefit-icon{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--sunken);font:700 14px/1 var(--display)}
+.benefit-option[aria-pressed=true] .benefit-icon{background:var(--deal);color:var(--deal-bg)}
+.benefit-hint{display:block;margin-top:6px;font-size:11px;line-height:1.35;color:var(--ink-2)}
 .benefit-missing{margin:-1px 0 10px;padding:9px 11px;border-radius:12px;background:var(--sunken);font-size:13.5px;line-height:1.45;color:var(--ink-2)}
 .ip-cap{color:var(--deal)}
 .ip-cap .cp-i{width:26px;height:26px}
@@ -434,10 +436,17 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .promo-plan b,.promo-plan small{display:block}
 .promo-plan b{font:600 13px/1.3 var(--display)}
 .promo-plan small{margin-top:2px;color:var(--ink-2);font-size:11px;line-height:1.3}
-.promo-cards{margin:0 0 10px;padding:9px;border:1px solid var(--rule);border-radius:12px;background:var(--sunken)}
+.promo-limit{margin:-5px 0 8px;color:var(--ink-2);font-size:10.5px;line-height:1.3}
+.promo-cards{margin:0 0 9px;padding:8px;border:1px solid var(--rule);border-radius:12px;background:var(--sunken)}
 .promo-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 7px}
 .promo-section-head b{font:600 14px/1.3 var(--display)}
 .promo-section-head small{color:var(--ink-2);font-size:11px}
+.promo-network-list{display:grid;gap:5px}
+.promo-network{display:flex;align-items:center;gap:7px;min-width:0}
+.promo-network-icon{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:7px;background:var(--surface);color:var(--focus)}
+.promo-network-icon .i{width:15px;height:15px}
+.promo-network b{display:inline;font:600 11.5px/1.3 var(--display)}
+.promo-network small{margin-left:4px;color:var(--ink-2);font-size:10.5px;line-height:1.3}
 .promo-bank-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 .promo-bank{display:flex;align-items:center;gap:7px;min-width:0;padding:6px;border:1px solid var(--rule);border-radius:9px;background:var(--surface)}
 .promo-bank>span:last-child{min-width:0}
@@ -461,12 +470,15 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .promo-prepaid,.promo-rabbit-note{margin:6px 0 0;font-size:11px;line-height:1.4}
 .promo-prepaid{color:var(--ink-2)}
 .promo-rabbit-note{padding:5px 7px;border-radius:7px;background:var(--deal-bg);color:var(--ink)}
-.promo-steps{margin:0 0 7px;padding:0;list-style:none;counter-reset:promo;display:grid;gap:5px}
+.promo-step-title{margin:0 0 5px}
+.promo-steps{margin:0 0 6px;padding:0;list-style:none;counter-reset:promo;display:grid;gap:5px}
 .promo-steps li{counter-increment:promo;display:grid;grid-template-columns:22px minmax(0,1fr);gap:7px;align-items:start;line-height:1.3}
 .promo-steps li::before{content:counter(promo);display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--surface);font:600 11px/1 var(--display)}
 .promo-steps b,.promo-steps small{display:block}
 .promo-steps b{font:600 12px/1.3 var(--display)}
 .promo-steps small{margin-top:1px;color:var(--ink-2);font-size:11.2px;line-height:1.35}
+.promo-refund{display:flex;align-items:center;gap:6px;margin:0 0 7px;padding:6px 8px;border-radius:8px;background:var(--deal-bg);font-size:11.5px;line-height:1.3}
+.promo-refund span{font:700 15px/1 var(--display);color:var(--deal)}
 .promo-official{margin:0;font-size:11.5px;line-height:1.35}
 .promo-official a{color:var(--focus)}
 @media(max-width:380px){.benefit-options{grid-template-columns:1fr}}
