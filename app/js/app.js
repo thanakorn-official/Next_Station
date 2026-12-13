@@ -595,7 +595,7 @@ function openFareAnnouncement(){
   <div class="promo-intro"><span class="promo-calendar" aria-hidden="true">${ICON.deal}</span><div><b>เริ่มสิทธิ 1 ม.ค. 2570</b><small>ลงทะเบียนในเป๋าตังตั้งแต่ 15 ธ.ค. · เลือก 1 สิทธิ</small></div></div>
   <div class="promo-plans"><div class="promo-plan"><span class="promo-plan-icon" aria-hidden="true">↔</span><div><b>17–45 บาท / เที่ยว</b><small>รถไฟฟ้า 8 สาย · ไม่รวม BRT</small></div></div><div class="promo-plan"><span class="promo-plan-icon" aria-hidden="true">◷</span><div><b>สูงสุด 40 บาท / วัน</b><small>แดง + ม่วง · นร./นศ. 30 บาท</small></div></div></div>
   <section class="promo-cards"><div class="promo-section-head"><b>บัตรที่ร่วมสิทธิ</b><small>ลงทะเบียนบัตรของตัวเอง 1 ใบ</small></div>
-    <div class="promo-bank-grid"><article class="promo-bank">${cardArt('credit','VISA · MC · UPI','CREDIT')}<span><b>บัตรเครดิต</b><small>Visa, Mastercard, UnionPay<br>ทุกธนาคารไทย</small></span></article>
+    <div class="promo-bank-grid"><article class="promo-bank">${cardArt('credit','VISA · MC','UNIONPAY · CREDIT')}<span><b>บัตรเครดิต</b><small>Visa, Mastercard, UnionPay<br>ทุกธนาคารไทย</small></span></article>
       <article class="promo-bank">${cardArt('debit','DEBIT','CONTACTLESS')}<span><b>บัตรเดบิต</b><small>กรุงไทย · UOB · SCB<br>กสิกร · ttb · กรุงศรี</small></span></article></div>
     <div class="promo-emv-grid"><div class="promo-emv">${cardArt('mangmoom','แมงมุม','EMV')}<b>แมงมุม EMV</b></div><div class="promo-emv">${cardArt('mrt','MRT','EMV')}<b>MRT EMV</b></div><div class="promo-emv">${cardArt('rabbitvisa','rabbit','VISA')}<b>Rabbit Wallet VISA</b></div></div>
     <p class="promo-prepaid">บัตรเติมเงิน Visa / Mastercard จากธนาคารไทยหรือ e-money ที่ได้รับอนุญาต</p>
