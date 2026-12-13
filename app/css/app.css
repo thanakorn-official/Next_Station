@@ -422,16 +422,53 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .mbox .btn.primary{margin-top:18px}
 .mfoot .btn.primary{margin-top:0}
 .ios-steps{margin:12px 0;padding-left:22px;font-size:16px;line-height:1.9}
-.promo-intro{margin:8px 0 14px;padding:12px 14px;border-left:4px solid var(--deal);border-radius:0 12px 12px 0;background:var(--deal-bg);line-height:1.55}
-.promo-intro b{display:block;font:600 17px/1.35 var(--display)}
-.promo-intro small{display:block;margin-top:3px;color:var(--ink-2);font-size:13.5px}
-.promo-steps{margin:8px 0 14px;padding:0;list-style:none;counter-reset:promo;display:grid;gap:10px}
-.promo-steps li{counter-increment:promo;display:grid;grid-template-columns:30px minmax(0,1fr);gap:9px;align-items:start;line-height:1.5}
-.promo-steps li::before{content:counter(promo);display:grid;place-items:center;width:28px;height:28px;border-radius:50%;background:var(--ink);color:var(--surface);font:600 14px/1 var(--display)}
-.promo-plans{display:grid;gap:8px;margin:12px 0}
-.promo-plan{padding:10px 12px;border:1px solid var(--rule);border-radius:12px;background:var(--surface)}
-.promo-plan b{display:block;font:600 15px/1.4 var(--display)}
-.promo-plan p{margin:3px 0 0;color:var(--ink-2);font-size:13.5px;line-height:1.5}
+.promo-intro{display:flex;align-items:center;gap:10px;margin:5px 0 9px;padding:8px 11px;border-left:4px solid var(--deal);border-radius:0 11px 11px 0;background:var(--deal-bg);line-height:1.35}
+.promo-dialog-head h2{font-size:20px}
+.promo-calendar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:var(--surface);color:var(--deal)}
+.promo-calendar .i{width:20px;height:20px}
+.promo-intro b{display:block;font:600 15px/1.35 var(--display)}
+.promo-intro small{display:block;margin-top:1px;color:var(--ink-2);font-size:12px;line-height:1.35}
+.promo-plans{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:8px 0 11px}
+.promo-plan{display:flex;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid var(--rule);border-radius:11px;background:var(--surface)}
+.promo-plan-icon{display:grid;place-items:center;flex:none;width:27px;height:27px;border-radius:50%;background:var(--ink);color:var(--surface);font:700 17px/1 var(--display)}
+.promo-plan b,.promo-plan small{display:block}
+.promo-plan b{font:600 13px/1.3 var(--display)}
+.promo-plan small{margin-top:2px;color:var(--ink-2);font-size:11px;line-height:1.3}
+.promo-cards{margin:0 0 10px;padding:9px;border:1px solid var(--rule);border-radius:12px;background:var(--sunken)}
+.promo-section-head{display:flex;align-items:baseline;justify-content:space-between;gap:6px;margin:0 0 7px}
+.promo-section-head b{font:600 14px/1.3 var(--display)}
+.promo-section-head small{color:var(--ink-2);font-size:11px}
+.promo-bank-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.promo-bank{display:flex;align-items:center;gap:7px;min-width:0;padding:6px;border:1px solid var(--rule);border-radius:9px;background:var(--surface)}
+.promo-bank>span:last-child{min-width:0}
+.promo-bank b,.promo-bank small{display:block}
+.promo-bank b{font:600 12px/1.3 var(--display)}
+.promo-bank small{margin-top:2px;color:var(--ink-2);font-size:10.5px;line-height:1.35}
+.promo-card-art{position:relative;display:grid;align-content:end;flex:none;width:61px;height:39px;padding:4px;border-radius:5px;overflow:hidden;background:linear-gradient(140deg,#626b83,#202b49);color:#fff;box-shadow:0 1px 3px #0003;font-family:var(--display)}
+.promo-card-art::after{content:"";position:absolute;right:-13px;bottom:-19px;width:39px;height:39px;border:1px solid #ffffff35;border-radius:50%;box-shadow:0 0 0 4px #ffffff10,0 0 0 8px #ffffff0a}
+.promo-card-art i{position:absolute;top:7px;left:5px;width:9px;height:7px;border:1px solid #fff9;border-radius:2px;background:#f5d78d}
+.promo-card-art b{position:relative;z-index:1;font-size:7px;line-height:1.1;white-space:nowrap}
+.promo-card-art small{position:relative;z-index:1;font:600 5px/1 var(--display);letter-spacing:.06em}
+.promo-card-art.credit{background:linear-gradient(135deg,#345ba7,#182d67)}
+.promo-card-art.debit{background:linear-gradient(135deg,#454c5d,#232939)}
+.promo-emv-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:6px}
+.promo-emv{display:grid;justify-items:center;gap:4px;min-width:0;padding:6px 3px;border:1px solid var(--rule);border-radius:9px;background:var(--surface);text-align:center}
+.promo-emv>b{font:600 10px/1.2 var(--display)}
+.promo-emv .promo-card-art{width:67px;height:40px}
+.promo-card-art.mangmoom{background:linear-gradient(135deg,#63c9e7,#1687b9 60%,#08648f)}
+.promo-card-art.mrt{background:linear-gradient(135deg,#7687d0,#4654a4 60%,#293576)}
+.promo-card-art.rabbitvisa{background:linear-gradient(135deg,#f7a443,#d97818 60%,#a9500e)}
+.promo-prepaid,.promo-rabbit-note{margin:6px 0 0;font-size:11px;line-height:1.4}
+.promo-prepaid{color:var(--ink-2)}
+.promo-rabbit-note{padding:5px 7px;border-radius:7px;background:var(--deal-bg);color:var(--ink)}
+.promo-steps{margin:0 0 7px;padding:0;list-style:none;counter-reset:promo;display:grid;gap:5px}
+.promo-steps li{counter-increment:promo;display:grid;grid-template-columns:22px minmax(0,1fr);gap:7px;align-items:start;line-height:1.3}
+.promo-steps li::before{content:counter(promo);display:grid;place-items:center;width:21px;height:21px;border-radius:50%;background:var(--ink);color:var(--surface);font:600 11px/1 var(--display)}
+.promo-steps b,.promo-steps small{display:block}
+.promo-steps b{font:600 12px/1.3 var(--display)}
+.promo-steps small{margin-top:1px;color:var(--ink-2);font-size:11.2px;line-height:1.35}
+.promo-official{margin:0;font-size:11.5px;line-height:1.35}
+.promo-official a{color:var(--focus)}
 @media(max-width:380px){.benefit-options{grid-template-columns:1fr}}
 
 /* ---------- short phones: keep the map visible while choosing ---------- */

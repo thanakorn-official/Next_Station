@@ -580,7 +580,7 @@ function openAbout(){
   <div class="mfoot"><button class="btn primary" id="adone">ปิด</button></div>`);
   $('#aclose').onclick=closeModal; $('#adone').onclick=closeModal;
 }
-const ANNOUNCEMENT_KEY='nextstation-read-announcement',ANNOUNCEMENT_VERSION='common-fare-2027-v1';
+const ANNOUNCEMENT_KEY='nextstation-read-announcement',ANNOUNCEMENT_VERSION='common-fare-2027-v2';
 function updateAnnouncementDot(){
   const b=$('#newsbtn'),read=(()=>{try{return localStorage.getItem(ANNOUNCEMENT_KEY)===ANNOUNCEMENT_VERSION;}catch(e){return false;}})();
   b.innerHTML=ICON.deal;b.classList.toggle('unread',!read);
@@ -590,12 +590,19 @@ function openFareAnnouncement(){
   setMenu(false);
   try{localStorage.setItem(ANNOUNCEMENT_KEY,ANNOUNCEMENT_VERSION);}catch(e){}
   updateAnnouncementDot();
-  openModal('ประชาสัมพันธ์: วิธีใช้ค่าโดยสารร่วม',`<div class="mh"><h2>วิธีใช้ค่าโดยสารร่วม</h2><button class="x" id="newsclose" aria-label="ปิด">${ICON.close}</button></div>
-  <div class="promo-intro"><b>เริ่มใช้ตามมาตรการ 1 ม.ค. 2570</b><small>ตอนนี้แอปแสดงเป็นตัวอย่างล่วงหน้า สิทธิจริงให้ยึดประกาศและรายชื่อบัตรในเป๋าตัง</small></div>
-  <div class="promo-plans"><div class="promo-plan"><b>17–45 บาทต่อเที่ยว</b><p>ใช้กับรถไฟฟ้าสายที่เข้าร่วม ยกเว้น BRT ระบบคิดค่าโดยสารจริงก่อน แล้วคืนส่วนที่เกิน 45 บาทเข้าเป๋าตัง</p></div><div class="promo-plan"><b>40 บาทตลอดวัน</b><p>เลือกได้สำหรับการเดินทางบนสายสีแดงและสายสีม่วงในวันเดียวกัน</p></div></div>
-  <ol class="promo-steps"><li><span><b>ลงทะเบียนในเป๋าตัง</b><br>ใช้บัตร EMV Contactless ที่แอปแสดงว่ารองรับ เช่น แมงมุม EMV หรือบัตรเครดิต/เดบิตที่ร่วมรายการ แล้วเลือกสิทธิ์หนึ่งแบบ</span></li><li><span><b>แตะบัตรใบเดิมตลอดการเดินทาง</b><br>แตะเข้าและออกทุกสถานีด้วยบัตรที่ลงทะเบียนใบเดียวกัน รวมถึงตอนเปลี่ยนสาย</span></li><li><span><b>ตรวจเงินคืนในเป๋าตัง</b><br>สิทธิ 17–45 บาทคืนส่วนต่างตามเงื่อนไข โดยปกติภายใน 3 วัน อย่าถือว่าบัตร Rabbit หรือบัตรที่ไม่ขึ้นในเป๋าตังร่วมสิทธิ</span></li></ol>
-  <div class="inote warn">${ICON.info}<div><b>เช็กบัตรก่อนเดินทาง</b><p>รายชื่อบัตรและเงื่อนไขอาจต่างกันตามมาตรการ ให้เลือกเฉพาะบัตรที่เป๋าตังแสดงว่าลงทะเบียนได้ ค่าโดยสารจริงให้ยึดตามประกาศผู้ให้บริการ</p></div></div>
-  <p class="msub"><a href="https://www.thaigov.go.th/th/news/171684" target="_blank" rel="noopener">อ่านประกาศรัฐบาล ${ICON.ext}</a></p>
+  const cardArt=(kind,brand,sub)=>`<span class="promo-card-art ${kind}" aria-hidden="true"><i></i><b>${brand}</b><small>${sub}</small></span>`;
+  openModal('ประชาสัมพันธ์: วิธีใช้ค่าโดยสารร่วม',`<div class="mh promo-dialog-head"><h2>วิธีใช้ค่าโดยสารร่วม</h2><button class="x" id="newsclose" aria-label="ปิด">${ICON.close}</button></div>
+  <div class="promo-intro"><span class="promo-calendar" aria-hidden="true">${ICON.deal}</span><div><b>เริ่มสิทธิ 1 ม.ค. 2570</b><small>ลงทะเบียนในเป๋าตังตั้งแต่ 15 ธ.ค. · เลือก 1 สิทธิ</small></div></div>
+  <div class="promo-plans"><div class="promo-plan"><span class="promo-plan-icon" aria-hidden="true">↔</span><div><b>17–45 บาท / เที่ยว</b><small>รถไฟฟ้า 8 สาย · ไม่รวม BRT</small></div></div><div class="promo-plan"><span class="promo-plan-icon" aria-hidden="true">◷</span><div><b>สูงสุด 40 บาท / วัน</b><small>แดง + ม่วง · นร./นศ. 30 บาท</small></div></div></div>
+  <section class="promo-cards"><div class="promo-section-head"><b>บัตรที่ร่วมสิทธิ</b><small>ลงทะเบียนบัตรของตัวเอง 1 ใบ</small></div>
+    <div class="promo-bank-grid"><article class="promo-bank">${cardArt('credit','VISA · MC · UPI','CREDIT')}<span><b>บัตรเครดิต</b><small>Visa, Mastercard, UnionPay<br>ทุกธนาคารไทย</small></span></article>
+      <article class="promo-bank">${cardArt('debit','DEBIT','CONTACTLESS')}<span><b>บัตรเดบิต</b><small>กรุงไทย · UOB · SCB<br>กสิกร · ttb · กรุงศรี</small></span></article></div>
+    <div class="promo-emv-grid"><div class="promo-emv">${cardArt('mangmoom','แมงมุม','EMV')}<b>แมงมุม EMV</b></div><div class="promo-emv">${cardArt('mrt','MRT','EMV')}<b>MRT EMV</b></div><div class="promo-emv">${cardArt('rabbitvisa','rabbit','VISA')}<b>Rabbit Wallet VISA</b></div></div>
+    <p class="promo-prepaid">บัตรเติมเงิน Visa / Mastercard จากธนาคารไทยหรือ e-money ที่ได้รับอนุญาต</p>
+    <p class="promo-rabbit-note">Rabbit ใบเติมเงินทั่วไปไม่ร่วมสิทธิ — ต้องเป็น <b>Rabbit Wallet VISA</b></p>
+  </section>
+  <ol class="promo-steps"><li><span><b>ลงทะเบียนในเป๋าตัง</b><small>ผูกบัตร แล้วเลือก 17–45 บาท/เที่ยว หรือ 40 บาท/วัน</small></span></li><li><span><b>แตะบัตรใบเดิมเข้า–ออก</b><small>ใช้ใบที่ลงทะเบียนทุกช่วง รวมถึงตอนเปลี่ยนสาย</small></span></li><li><span><b>รับเงินคืนใน G-Wallet</b><small>ระบบคืนส่วนต่างตามเงื่อนไข ภายใน 3 วัน</small></span></li></ol>
+  <p class="promo-official"><a href="https://www.xn--17-45-ibr5ca7a6l1hkc.th/terms-conditions-consent" target="_blank" rel="noopener">ดูรายชื่อบัตรและเงื่อนไขทางการ ${ICON.ext}</a></p>
   <div class="mfoot"><button class="btn primary" id="newsdone">เข้าใจแล้ว</button></div>`);
   $('#newsclose').onclick=closeModal;$('#newsdone').onclick=closeModal;
 }
