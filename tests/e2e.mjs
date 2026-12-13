@@ -174,9 +174,9 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   const ctx = await b.newContext({ ...phone, colorScheme: 'light' }), p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.goto(srv.url + '?from=E4&to=A1&today=2026-12-31'); await p.waitForTimeout(600);
-  ok(!(await p.$('.coupon')) && (await text(p, '.fare-n')) === '52', 'no coupon before 1 Jan 2027');
+  ok((await p.$$('.coupon')).length > 0 && (await text(p, '.cp-preview')).includes('เริ่มใช้จริง 1 ม.ค. 2570') && (await text(p, '.fare-n')) === '52', 'before 1 Jan 2027 the upcoming fare is shown as a preview');
   await p.goto(srv.url + '?from=E4&to=A1&today=2027-01-10'); await p.waitForTimeout(600);
-  ok((await text(p, '.coupon')).includes('ลด 7 บาท') && (await text(p, '.fare-n')) === '52', 'in 2027 the trip offers the common fare', await text(p, '.coupon'));
+  ok((await text(p, '.coupon')).includes('ลด 7 บาท') && !(await p.$('.cp-preview')) && (await text(p, '.fare-n')) === '52', 'in 2027 the trip offers the common fare without preview label', await text(p, '.coupon'));
   await p.click('.cp-b[data-plan=trip]'); await p.waitForTimeout(300);
   ok((await text(p, '.fare-n')) === '45' && (await text(p, '.fare-old')) === '52' && (await text(p, '.coupon')).includes('ได้คืน 7 บาท'), 'applying it: 45 baht, 52 struck through, 7 refunded', await text(p, '.coupon'));
   await p.click('#pinfo'); await p.waitForTimeout(300);
