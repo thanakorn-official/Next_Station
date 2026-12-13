@@ -3,7 +3,7 @@
 แผนที่ค่ารถไฟฟ้าในกรุงเทพฯ ทั้ง BTS, MRT, รถไฟฟ้าสายสีแดง, แอร์พอร์ต เรล ลิงก์ และ BRT สาทร–ราชพฤกษ์ แตะสถานีที่จะขึ้นกับสถานีที่จะลงบนแผนที่ แล้วดูค่าโดยสารตามบัตรที่ถืออยู่ พร้อมเส้นทาง จุดเปลี่ยนสาย และราคาของแต่ละระบบ ติดตั้งลงมือถือแล้วใช้ได้แม้ไม่มีอินเทอร์เน็ต
 
 <p align="center">
-  <a href="https://thanakorn-official.github.io/Next_Station/"><img src="docs/open-app.png" width="442" alt="เปิดใช้งาน Next Station"></a>
+  <a href="https://next-station.site/"><img src="docs/open-app.png" width="442" alt="เปิดใช้งาน Next Station"></a>
 </p>
 
 <p>

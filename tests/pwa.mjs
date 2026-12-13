@@ -6,6 +6,10 @@ import { startServer } from '../tools/serve.mjs';
 
 const srv = await startServer(); const URL0 = srv.url;
 const b = await chromium.launch();
+// a returning visitor: the first-visit poster is tested on its own
+const rawContext = b.newContext.bind(b);
+b.newContext = async o => { const c = await rawContext(o); await c.addInitScript(() => localStorage.setItem('nextstation-poster', 'common-fare-2027-v3')); return c; };
+b.newPage = async o => (await b.newContext(o)).newPage();
 let fails = 0;
 const ok = (cond, what, extra = '') => { if (!cond) fails++; console.log(cond ? 'PASS' : 'FAIL', what, extra); };
 try {

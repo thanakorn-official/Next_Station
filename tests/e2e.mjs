@@ -5,6 +5,10 @@ import { startServer } from '../tools/serve.mjs';
 
 const srv = await startServer();
 const b = await chromium.launch();
+// a returning visitor: the first-visit poster is tested on its own
+const rawContext = b.newContext.bind(b);
+b.newContext = async o => { const c = await rawContext(o); await c.addInitScript(() => localStorage.setItem('nextstation-poster', 'common-fare-2027-v3')); return c; };
+b.newPage = async o => (await b.newContext(o)).newPage();
 let fails = 0;
 const ok = (cond, what, extra = '') => { if (!cond) fails++; console.log(cond ? 'PASS' : 'FAIL', what, extra); };
 const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, userAgent: devices['iPhone 13'].userAgent };
@@ -193,6 +197,19 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.goto(srv.url + '?from=E4&to=A1&today=2027-01-10'); await p.waitForTimeout(600);
   ok((await text(p, '.fare-n')) === '52' && (await text(p, '.cp-b')) === 'ใช้สิทธิ', 'cancelled: back to 52');
   ok(errs.length === 0, 'no errors with the coupon', errs.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- the first-visit poster: shown once, closes into the menu ---------- */
+{
+  const ctx = await rawContext({ ...phone, colorScheme: 'light' }), p = await ctx.newPage(), errs = [];
+  p.on('pageerror', e => errs.push(e.message));
+  await p.goto(srv.url); await p.waitForSelector('.mbox.poster', { timeout: 8000 });
+  await p.click('#poclose'); await p.waitForTimeout(900);
+  ok(!(await p.isVisible('#modal')), 'the poster closes');
+  await p.reload(); await p.waitForTimeout(3000);
+  ok(!(await p.isVisible('#modal')), 'the poster is shown only once');
+  ok(errs.length === 0, 'no errors with the poster', errs.join(' | '));
   await ctx.close();
 }
 

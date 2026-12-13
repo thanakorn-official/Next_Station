@@ -39,6 +39,7 @@ const CARDSHORT=Object.fromEntries([...CARDS.map(c=>[c.id,c.short]),...OTHERPAY.
 let PREF={who:'adult',cards:{bts_stored:true,bts_single:false,mrt_card:true,mrt_token:false,emv:false},cap:''};
 try{const sv=JSON.parse(localStorage.getItem('fare-pref')||'null');if(sv){PREF.who=sv.who||PREF.who;Object.assign(PREF.cards,sv.cards||{});PREF.cap=['trip','day'].includes(sv.cap)?sv.cap:sv.capUse?'trip':'';delete PREF.capUse;}}catch(e){}
 // today on this device, YYYY-MM-DD (?today=2027-01-05 to try another day)
+const START_QUERY=location.search;   // the app tidies the address bar after reading it
 const TODAY_Q=(/[?&]today=(\d{4}-\d\d-\d\d)/.exec(location.search)||[])[1];   // read once: the address is tidied after load
 function today(){if(TODAY_Q)return TODAY_Q;const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
 const PLANS={trip:{name:'17–45 บาท'},day:{name:'40 บาทตลอดวัน'}};   // the common fare's two plans
@@ -540,6 +541,7 @@ addEventListener('popstate',()=>{
 });
 function openModal(label,html){
   clearTimeout(modalCloseTimer);if(!modal.classList.contains('open')||modal.classList.contains('closing'))modalFrom=document.activeElement;
+  mbox.getAnimations().forEach(a=>a.cancel()); modal.classList.remove('fly'); mbox.classList.remove('poster');
   mbox.setAttribute('aria-label',label); mbox.innerHTML=html;
   modal.classList.remove('closing');modal.classList.add('open');modal.setAttribute('aria-hidden','false');setInert(true);mbox.focus();
 }
@@ -547,7 +549,8 @@ function closeModal(fromPop=false){
   if(!modal.classList.contains('open')||modal.classList.contains('closing'))return;
   modal.classList.add('closing');modal.setAttribute('aria-hidden','true');setInert(false);
   if(modalFrom&&modalFrom.isConnected)modalFrom.focus(); modalFrom=null;
-  clearTimeout(modalCloseTimer);modalCloseTimer=setTimeout(()=>modal.classList.remove('open','closing'),220);
+  const ms=mbox.classList.contains('poster')?flyToMenu():220;
+  clearTimeout(modalCloseTimer);modalCloseTimer=setTimeout(()=>modal.classList.remove('open','closing','fly'),ms);
 }
 // the ways to pay, grouped by who runs the line; cards are drawn like EMV cards (chip + contactless mark)
 // Rabbit's colour tells its kind (BTS): adults orange, students green, seniors purple
@@ -627,6 +630,37 @@ function openFareAnnouncement(){
   <div class="mfoot"><button class="btn primary" id="newsdone">เข้าใจแล้ว</button></div>`);
   $('#newsclose').onclick=closeModal;$('#newsdone').onclick=closeModal;
 }
+// the common fare poster, shown once on the first visit; closing it shrinks it into the menu button, where the
+// same news stays (the red dot)
+const POSTER_KEY='nextstation-poster';
+function openPoster(){
+  openModal('โครงการค่าโดยสารร่วม',`<button class="x" id="poclose" aria-label="ปิด">${ICON.close}</button>
+  <p class="po-pill">ลงทะเบียน 15 ธ.ค. 69 ในเป๋าตัง</p>
+  <h2 class="po-title">รถไฟฟ้า<b>17–45</b>บาทต่อเที่ยว</h2>
+  <ul class="po-list"><li><b>8 สาย</b> BTS · MRT · สายสีแดง · แอร์พอร์ต เรล ลิงก์</li><li>สายสีแดงและม่วง เลือกแบบ <b>40 บาทตลอดวัน</b> ได้</li><li>ใช้สิทธิ <b>1 ม.ค. – 31 ธ.ค. 2570</b></li></ul>
+  <button class="btn po-go" id="pogo">ดูวิธีลงทะเบียน</button>
+  <p class="po-note">แอปนี้ไม่ใช่สื่อทางการ ตรวจสอบประกาศล่าสุดก่อนใช้สิทธิ</p>`);
+  mbox.classList.add('poster');
+  $('#poclose').onclick=()=>closeModal(); $('#pogo').onclick=openFareAnnouncement;
+}
+function flyToMenu(){
+  if(UI.reduceMotion())return 220;
+  const a=mbox.getBoundingClientRect(), b=$('#menubtn').getBoundingClientRect();
+  if(!a.width||!b.width)return 220;
+  modal.classList.add('fly');
+  const x=b.left+b.width/2-(a.left+a.width/2), y=b.top+b.height/2-(a.top+a.height/2);
+  mbox.animate([{transform:'none',opacity:1,borderRadius:'22px'},{opacity:1,offset:.7},
+    {transform:`translate(${x}px,${y}px) scale(${b.width/a.width},${b.height/a.height})`,opacity:0,borderRadius:'50%'}],
+    {duration:560,easing:'cubic-bezier(.6,0,.2,1)',fill:'forwards'});
+  setTimeout(()=>$('#menubtn').animate([{scale:1},{scale:1.35},{scale:.92},{scale:1}],{duration:420,easing:'ease-out'}),500);
+  return 580;
+}
+// once, after the splash; not over a trip opened from a link, and not after the measure ends
+function offerPoster(){
+  try{if(localStorage.getItem(POSTER_KEY)===ANNOUNCEMENT_VERSION||today()>'2027-12-31'||/[?&](from|to)=/.test(START_QUERY))return;}catch(e){return;}
+  if($('#splash')||modal.classList.contains('open')){setTimeout(offerPoster,300);return;}
+  localStorage.setItem(POSTER_KEY,ANNOUNCEMENT_VERSION); openPoster();
+}
 // the dialog's ways to pay, by kind; each drawn after the real card or token (not a copy of it) with the lines it works on
 const PAYGROUPS=[['บัตรใช้ประจำ','ใช้ได้หลายเที่ยว ราคาตามประเภทผู้โดยสาร',['bts_stored','mrt_card']],
   ['บัตรเครดิต / เดบิต','แตะจ่ายที่ประตูได้เลย คิดราคาบุคคลทั่วไป',['emv']],
@@ -667,6 +701,7 @@ modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
 $('#prefbtn').onclick=openPref;
 $('#aboutbtn').innerHTML=ICON.info; $('#aboutbtn').onclick=()=>{setMenu(false);openAbout();};
 updateAnnouncementDot();$('#newsbtn').onclick=openFareAnnouncement;
+setTimeout(offerPoster,400);
 /* the menu (cards, theme): opens beside its button; a tap elsewhere or Escape closes it */
 const menu=$('#menu'), menubtn=$('#menubtn');
 function setMenu(open,fromPop=false){menu.classList.toggle('open',open);menubtn.setAttribute('aria-expanded',String(open));$('#mitems').inert=!open;}
@@ -698,19 +733,17 @@ if(IS_TAURI&&window.__TAURI__.app&&typeof window.__TAURI__.app.onBackButtonPress
    iOS has no such prompt, so it shows the Share > Add to Home Screen steps ---------- */
 const isStandalone=()=>(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true;
 const isIOS=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-let installEvt=null, installing=false, dlPct=null;   // dlPct: how much of the app is stored for offline use, while it downloads
+let installEvt=null, installing=false;
 const canInstall=()=>!IS_TAURI&&!isStandalone()&&(!!installEvt||isIOS||installing);
-// the menu's install button: a ring fills as the app downloads for offline use, with the percentage; after "install"
-// it spins until the phone says the app is installed (Android builds the app for a while: up to a minute or two)
+// the menu's install button, named under it; after "install" it spins until the phone says the app is installed
+// (Android builds the app for a while: up to a minute or two)
 function showInstall(){
   const b=$('#install'); b.hidden=!canInstall();
-  const dl=dlPct!=null&&dlPct<100;
-  b.classList.toggle('dl',dl); b.classList.toggle('busy',installing); b.style.setProperty('--pct',(dl?dlPct:100)+'%');
-  b.querySelector('.pct').textContent=installing?'':dl?dlPct+'%':'';
-  const say=installing?'กำลังติดตั้งแอป อาจใช้เวลา 1–2 นาที':dl?`ติดตั้งเป็นแอป (โหลดไว้ใช้ออฟไลน์แล้ว ${dlPct}%)`:'ติดตั้งเป็นแอป';
+  b.classList.toggle('busy',installing);
+  b.querySelector('.pct').textContent=installing?'กำลังติดตั้ง':'ติดตั้ง';
+  const say=installing?'กำลังติดตั้งแอป อาจใช้เวลา 1–2 นาที':'ติดตั้งเป็นแอป';
   b.setAttribute('aria-label',say); b.title=say;
 }
-addEventListener('sw-progress',e=>{dlPct=e.detail;showInstall();});
 async function doInstall(){
   if(installing)return;
   if(installEvt){const e=installEvt;installEvt=null;e.prompt();const c=await e.userChoice;   // a prompt can be shown once; the browser offers a new one later
@@ -721,7 +754,7 @@ async function doInstall(){
    <button class="btn primary" id="idone">เข้าใจแล้ว</button>`);
   $('#idone').onclick=closeModal; $('#iclose').onclick=closeModal;
 }
-$('#install').innerHTML=ICON.down+'<span class="pct" aria-hidden="true"></span>'; $('#install').onclick=doInstall; showInstall();
+$('#install').innerHTML=ICON.install+'<span class="pct" aria-hidden="true"></span>'; $('#install').onclick=doInstall; showInstall();
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;showInstall();});
 addEventListener('appinstalled',()=>{installEvt=null;installing=false;showInstall();});
 
