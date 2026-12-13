@@ -110,7 +110,7 @@ function updateTiles(){
   }
   for(const k of want) if(!shown.has(k)){
     const p=k.split('/'), [j,i]=p[2].split('-').map(Number), ts=W/TL.levels[p[1]-1].n, sz=ts*(TL.size+TL.bleed)/TL.size;
-    const im=new Image(); im.alt=''; im.draggable=false; im.decoding='async';
+    const im=new Image(); im.alt=''; im.draggable=false; im.decoding='async';im.onload=()=>im.classList.add('ready');
     im.style.cssText=`left:${i*ts}px;top:${j*ts}px;width:${sz}px;height:${sz}px`;
     im.src=`map/tiles/${k}.webp`; tileBox.appendChild(im); shown.set(k,im); added.push(im);
   }
@@ -119,9 +119,19 @@ function updateTiles(){
 const queueTiles=()=>{clearTimeout(tileTimer);tileTimer=setTimeout(updateTiles,120);};
 function zoomAt(cx,cy,ns){ns=clampS(ns);tx=cx-(cx-tx)*(ns/s);ty=cy-(cy-ty)*(ns/s);s=ns;apply();}
 // an eased zoom about a screen point (double tap, + / -): the point under the finger stays put; any touch or wheel stops it
-let zoomAnim=0;
+let zoomAnim=0,cameraAnim=0;
+function stopCamera(){if(cameraAnim){cancelAnimationFrame(cameraAnim);cameraAnim=0;moving(false);}}
+function cameraTo(ns,nx,ny,ms=440){
+  stopZoom();stopCamera();ns=clampS(ns);
+  if(UI.reduceMotion()||ms<=0||(Math.abs(ns-s)<1e-3&&Math.abs(nx-tx)<1&&Math.abs(ny-ty)<1)){s=ns;tx=nx;ty=ny;apply();return;}
+  const s0=s,x0=tx,y0=ty,t0=performance.now(),k=Math.log(ns/s0);moving(true);
+  const step=now=>{const p=Math.min(1,(now-t0)/ms),e=1-Math.pow(1-p,3),r=Math.exp(k*e);
+    s=s0*r;tx=x0+(nx-x0)*e;ty=y0+(ny-y0)*e;apply();
+    if(p<1)cameraAnim=requestAnimationFrame(step);else{cameraAnim=0;moving(false);}};
+  cameraAnim=requestAnimationFrame(step);
+}
 function zoomSmooth(cx,cy,ns,ms=320){
-  cancelAnimationFrame(zoomAnim); ns=clampS(ns);
+  stopCamera();cancelAnimationFrame(zoomAnim); ns=clampS(ns);
   if(UI.reduceMotion()||Math.abs(ns-s)<1e-3){zoomAt(cx,cy,ns);return;}
   const s0=s,x0=tx,y0=ty,t0=performance.now(),k=Math.log(ns/s0); moving(true);
   const step=now=>{const p=Math.min(1,(now-t0)/ms),e=1-Math.pow(1-p,3),r=Math.exp(k*e);
@@ -129,16 +139,17 @@ function zoomSmooth(cx,cy,ns,ms=320){
     if(p<1)zoomAnim=requestAnimationFrame(step);else{zoomAnim=0;moving(false);}};
   zoomAnim=requestAnimationFrame(step);
 }
-const stopZoom=()=>{if(zoomAnim){cancelAnimationFrame(zoomAnim);zoomAnim=0;}};
+const stopZoom=()=>{if(zoomAnim){cancelAnimationFrame(zoomAnim);zoomAnim=0;moving(false);}};
 const wide=()=>innerWidth>=900;
 function freeRect(){   // the part of the screen not covered by the panels or the zoom buttons
   const t=$('#top').getBoundingClientRect(), sh=$('#sheet').getBoundingClientRect();
   if(wide())return{x0:Math.max(t.right,sh.right)+24,y0:$('.chips').getBoundingClientRect().bottom+16,x1:innerWidth-90,y1:innerHeight-24};
-  return{x0:20,y0:t.bottom+14,x1:innerWidth-($('#ctl').offsetWidth?70:20),y1:Math.max(t.bottom+80,(sh.height?sh.top:innerHeight)-14)};
+  const sheetTop=$('#sheet').offsetHeight?innerHeight-$('#sheet').offsetHeight:innerHeight;
+  return{x0:20,y0:t.bottom+14,x1:innerWidth-($('#ctl').offsetWidth?70:20),y1:Math.max(t.bottom+80,sheetTop-14)};
 }
-function centerOn(wx,wy,ns){if(ns)s=clampS(ns);const f=freeRect();tx=(f.x0+f.x1)/2-wx*s;ty=(f.y0+f.y1)/2-wy*s;apply();}
+function centerOn(wx,wy,ns){const z=clampS(ns||s),f=freeRect(),x=(f.x0+f.x1)/2-wx*z,y=(f.y0+f.y1)/2-wy*z;cameraTo(z,x,y,ready?440:0);}
 const ptr=new Map(); let g=null;
-vp.addEventListener('pointerdown',e=>{stopZoom();if(e.pointerType==='mouse')e.preventDefault();   // a mouse press on the map never starts a text selection or a drag of one
+vp.addEventListener('pointerdown',e=>{stopZoom();stopCamera();if(e.pointerType==='mouse')e.preventDefault();   // a mouse press on the map never starts a text selection or a drag of one
   vp.setPointerCapture(e.pointerId);moving(true);ptr.set(e.pointerId,{x:e.clientX,y:e.clientY});g={moved:0,t:Date.now(),x0:e.clientX,y0:e.clientY};if(ptr.size===2)g.moved=99;closePop();});
 vp.addEventListener('pointermove',e=>{
   const p=ptr.get(e.pointerId); if(!p)return;
@@ -161,7 +172,7 @@ function up(e){
 }
 vp.addEventListener('pointerup',up); vp.addEventListener('pointercancel',up);
 vp.addEventListener('dragstart',e=>e.preventDefault());   // a selection over the map must never turn a pan into a native image drag
-vp.addEventListener('wheel',e=>{e.preventDefault();stopZoom();moving(true);moving(false);zoomAt(e.clientX,e.clientY,s*Math.exp(-e.deltaY*0.0015));},{passive:false});
+vp.addEventListener('wheel',e=>{e.preventDefault();stopZoom();stopCamera();moving(true);moving(false);zoomAt(e.clientX,e.clientY,s*Math.exp(-e.deltaY*0.0015));},{passive:false});
 const zoomMid=k=>{const f=freeRect();zoomSmooth((f.x0+f.x1)/2,(f.y0+f.y1)/2,s*k,260);};
 $('#zi').onclick=()=>zoomMid(1.5); $('#zo').onclick=()=>zoomMid(1/1.5);
 $('#fit').onclick=()=>{if(PLAN&&PLAN.route)fitRoute();else fitAll();};
@@ -195,13 +206,15 @@ function pick(st,slot){
 
 /* ---------- route on the map + pins ---------- */
 let pins=[]; const pinAt={A:null,B:null};
+let lastRouteKey='';
 function drawRoute(){
-  const svgEl=$('#rsvg'); svgEl.innerHTML=''; const RT=PLAN?PLAN.route:null; if(!RT)return;
+  const svgEl=$('#rsvg'); svgEl.innerHTML=''; const RT=PLAN?PLAN.route:null,key=RT&&A&&B?`${A.id}>${B.id}`:'';
+  const fresh=!!key&&key!==lastRouteKey;lastRouteKey=key;if(!RT)return;
   const NS='http://www.w3.org/2000/svg', el=(t,a,st)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(st)e.style.stroke=st;svgEl.appendChild(e);return e;};
   el('rect',{x:0,y:0,width:W,height:W,class:'dim'});
   const pts=l=>l.pts.map(p=>p.join(',')).join(' ');
-  RT.legs.forEach(l=>el('polyline',{points:pts(l),class:'cas'}));
-  RT.legs.forEach(l=>el('polyline',{points:pts(l),class:'seg'+(l.walk?' walk':'')},l.walk?null:PAL[l.line].ring));
+  RT.legs.forEach(l=>el('polyline',{points:pts(l),pathLength:1,class:'cas'+(fresh?' draw':'')}));
+  RT.legs.forEach(l=>el('polyline',{points:pts(l),pathLength:1,class:'seg'+(l.walk?' walk':'')+(fresh&&!l.walk?' draw':'')},l.walk?null:PAL[l.line].ring));
   RT.legs.forEach(l=>{if(!l.walk)l.stops.slice(1,-1).forEach(id=>el('circle',{cx:CO[id][0]*W,cy:CO[id][1]*W,r:4,class:'st'}));});
   const xf=new Set();RT.legs.forEach(l=>{if(l.walk){xf.add(l.from);xf.add(l.to);}});
   RT.legs.forEach((l,i)=>{if(!l.walk&&i>0&&!RT.legs[i-1].walk)xf.add(l.from);});
@@ -210,7 +223,7 @@ function drawRoute(){
 function fitBox(x0,y0,x1,y1,maxS,pad=[0,0,0,0]){   // map box -> free screen area, less pad [top,right,bottom,left] in screen px
   const f=freeRect(), fx0=f.x0+pad[3], fy0=f.y0+pad[0], fx1=f.x1-pad[1], fy1=f.y1-pad[2];
   const aw=Math.max(40,fx1-fx0), ah=Math.max(40,fy1-fy0), bw=Math.max(60,x1-x0), bh=Math.max(60,y1-y0);
-  s=clampS(Math.min(maxS,aw/bw,ah/bh)); tx=(fx0+fx1)/2-(x0+x1)/2*s; ty=(fy0+fy1)/2-(y0+y1)/2*s; apply();
+  const z=clampS(Math.min(maxS,aw/bw,ah/bh)),x=(fx0+fx1)/2-(x0+x1)/2*z,y=(fy0+fy1)/2-(y0+y1)/2*z;cameraTo(z,x,y,ready?480:0);
 }
 function fitRoute(){
   const RT=PLAN&&PLAN.route; if(!RT)return; let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
@@ -398,15 +411,15 @@ function warmLater(make){unidle(warmId);warmId=idle(()=>{if(expanded||!PLAN)retu
   $('#sbody').append(w);void w.offsetHeight;w.remove();},{timeout:3000});}
 /* the sheet slides to its new size, moving only by transform so it stays smooth on phones */
 function slideSheet(change){
-  const sh=$('#sheet'); if(UI.reduceMotion()||!sh.animate){change();return;}
+  const sh=$('#sheet'); if(UI.reduceMotion()||!sh.animate){change();return Promise.resolve();}
   const t0=sh.getBoundingClientRect().top; sh.getAnimations().forEach(a=>a.cancel());
-  change(); const d=t0-sh.getBoundingClientRect().top; if(Math.abs(d)<2)return;
+  change(); const d=t0-sh.getBoundingClientRect().top; if(Math.abs(d)<2)return Promise.resolve();
   const o={duration:300,easing:'cubic-bezier(.2,.8,.2,1)'};
-  if(d>0){sh.animate([{transform:`translateY(${d}px)`},{transform:'none'}],o);return;}   // grew: rise from where it was
+  if(d>0){return sh.animate([{transform:`translateY(${d}px)`},{transform:'none'}],o).finished.catch(()=>{});}   // grew: rise from where it was
   // shrank: fall from where it was; a strip below covers the gap, clipped to the sheet's resting edge
   const g=-d; sh.style.setProperty('--ext',g+'px'); sh.classList.add('sliding');
   const a=sh.animate([{transform:`translateY(${-g}px)`,clipPath:`inset(-48px -48px ${-g}px -48px)`},{transform:'none',clipPath:'inset(-48px -48px 0px -48px)'}],o);
-  const end=()=>sh.classList.remove('sliding'); a.finished.then(end,end);
+  const end=()=>sh.classList.remove('sliding'); a.finished.then(end,end);return a.finished.catch(()=>{});
 }
 /* wide screens: the fare card folds to one bar so the map has the room */
 let folded=false; try{folded=localStorage.getItem('sheet-folded')==='1';}catch(e){}
@@ -449,12 +462,14 @@ function announce(){
   else if(B)m=`ปลายทาง ${B.th} ต่อไปเลือกสถานีต้นทาง`;
   if(m!==said){said=m;$('#live').textContent=m;}
 }
-let renderSeq=0, lastTrip='';
+let renderSeq=0, lastTrip='',renderedOnce=false;
 async function render(){
   const v=++renderSeq; await computePlan(); if(v!==renderSeq)return;
   const trip=A&&B?A.id+'>'+B.id:'';
   if(trip&&PLAN)pushRecent(A.id,B.id);
-  drawRoute();drawPins();renderBar();renderSheet(ready&&trip!==lastTrip);lastTrip=trip;save();syncUrl();announce();layout();
+  drawRoute();drawPins();renderBar();const fresh=ready&&trip!==lastTrip;
+  if(renderedOnce)slideSheet(()=>renderSheet(fresh));else renderSheet(fresh);renderedOnce=true;
+  lastTrip=trip;save();syncUrl();announce();layout();
   $('#fit').innerHTML=ICON.fit; $('#fit').setAttribute('aria-label',PLAN&&PLAN.route?'ดูทั้งเส้นทาง':'ดูทั้งแผนที่');
 }
 
@@ -463,18 +478,20 @@ const BEHIND=['#vp','#mapmsg','#top','#ctl','#sheet'].map(x=>$(x));
 const setInert=on=>BEHIND.forEach(el=>{el.inert=on;});
 
 /* ---------- search ---------- */
-let slot=null, searchFrom=null;
+let slot=null, searchFrom=null, searchCloseTimer=0;
 const SR=$('#search');
 function openSearch(sl){
+  clearTimeout(searchCloseTimer);SR.classList.remove('closing');SR.setAttribute('aria-hidden','false');
   slot=sl; if(!SR.classList.contains('open'))searchFrom=document.activeElement;
   SR.classList.add('open'); setInert(true); $('#sq').value='';
   $('#slabel').textContent=sl==='B'?'เลือกสถานีปลายทาง (ที่จะลง)':'เลือกสถานีต้นทาง (ที่จะขึ้นรถ)';
   fill(''); setTimeout(()=>$('#sq').focus(),50);
 }
 function closeSearch(back=true,fromPop=false){
-  if(!SR.classList.contains('open'))return;
-  SR.classList.remove('open'); setInert(false);
+  if(!SR.classList.contains('open')||SR.classList.contains('closing'))return;
+  SR.classList.add('closing');SR.setAttribute('aria-hidden','true');setInert(false);
   if(back&&searchFrom&&searchFrom.isConnected)searchFrom.focus(); searchFrom=null;
+  clearTimeout(searchCloseTimer);searchCloseTimer=setTimeout(()=>SR.classList.remove('open','closing'),170);
 }
 function fill(q){
   q=norm(q); const by={};
@@ -507,7 +524,7 @@ $('#sl').onkeydown=e=>{
 };
 
 /* ---------- my cards + display settings ---------- */
-const modal=$('#modal'), mbox=$('#mbox'); let modalFrom=null;
+const modal=$('#modal'), mbox=$('#mbox'); let modalFrom=null,modalCloseTimer=0;
 const uiBackStack=[];let skipUiBack=0;
 function pushUiBack(kind){if(IS_TAURI||uiBackStack.includes(kind))return;history.pushState({...history.state,nextStationBack:kind},'',location.href);uiBackStack.push(kind);}
 function discardUiBack(kind){if(IS_TAURI||uiBackStack.at(-1)!==kind)return;uiBackStack.pop();skipUiBack++;history.back();}
@@ -522,14 +539,15 @@ addEventListener('popstate',()=>{
   else if(kind==='sheet'&&!folded)setFolded(true,true);
 });
 function openModal(label,html){
-  if(!modal.classList.contains('open'))modalFrom=document.activeElement;
+  clearTimeout(modalCloseTimer);if(!modal.classList.contains('open')||modal.classList.contains('closing'))modalFrom=document.activeElement;
   mbox.setAttribute('aria-label',label); mbox.innerHTML=html;
-  modal.classList.add('open'); setInert(true); mbox.focus();
+  modal.classList.remove('closing');modal.classList.add('open');modal.setAttribute('aria-hidden','false');setInert(true);mbox.focus();
 }
 function closeModal(fromPop=false){
-  if(!modal.classList.contains('open'))return;
-  modal.classList.remove('open'); setInert(false);
+  if(!modal.classList.contains('open')||modal.classList.contains('closing'))return;
+  modal.classList.add('closing');modal.setAttribute('aria-hidden','true');setInert(false);
   if(modalFrom&&modalFrom.isConnected)modalFrom.focus(); modalFrom=null;
+  clearTimeout(modalCloseTimer);modalCloseTimer=setTimeout(()=>modal.classList.remove('open','closing'),220);
 }
 // the ways to pay, grouped by who runs the line; cards are drawn like EMV cards (chip + contactless mark)
 // Rabbit's colour tells its kind (BTS): adults orange, students green, seniors purple
