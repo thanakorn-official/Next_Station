@@ -137,15 +137,15 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 
 /* guide: the three steps, the current one highlighted */
 .guide{list-style:none;margin:2px 0 12px;padding:0;display:grid;gap:4px}
-.guide li{display:flex;gap:12px;align-items:flex-start;padding:9px 10px;border-radius:12px;color:var(--ink-2)}
-.guide li.now{background:var(--sunken);color:var(--ink)}
+.guide li{display:flex;gap:12px;align-items:flex-start;padding:10px;border:1px solid var(--rule);border-radius:12px;background:var(--sunken);color:var(--ink)}
+.guide li.now{border-color:var(--focus)}
 .guide li.done{color:var(--ink)}
-.gn{flex:none;width:28px;height:28px;margin-top:1px;border-radius:50%;display:grid;place-items:center;border:2px solid currentColor;font:600 14px/1 var(--display)}
+.gn{flex:none;width:28px;height:28px;margin-top:1px;border-radius:50%;display:grid;place-items:center;border:2px solid var(--primary);background:var(--primary);color:var(--on-primary);font:600 14px/1 var(--display)}
 .gn .i{width:16px;height:16px;stroke-width:3}
 .guide li.now .gn{background:var(--primary);border-color:var(--primary);color:var(--on-primary)}
 .guide li.done .gn{border-color:var(--ink)}
 .gt{font-size:16px}
-.guide li.now .gt{font:600 18px/1.45 var(--display)}
+.guide li .gt{font:600 17px/1.4 var(--display)}
 .gs{font-size:14.5px;color:var(--ink-2);margin-top:1px}
 #srch{position:relative}
 #srch kbd{position:absolute;right:12px;top:50%;translate:0 -50%}
@@ -485,8 +485,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 
 /* ---------- short phones: keep the map visible while choosing ---------- */
 @media (max-height:700px) and (max-width:899px){
-  .guide li:not(.now):not(.done){display:none}   /* steps still to come appear when you get there */
-  .guide li{padding:6px 10px}
+  .guide li{padding:7px 9px}
   .recent .rt:nth-child(n+3){display:none}
 }
 @media (max-width:899px){.guide .gn{display:none}#fold .chev{display:none}}   /* phones: no step numbers; the handle above is the one arrow */

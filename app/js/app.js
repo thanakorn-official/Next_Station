@@ -263,8 +263,8 @@ function guideHtml(){
   const s1=A?li('done',1,`<div class="gt">ขึ้นรถที่ <b>${A.th}</b> ${code(A.id)}</div>`)
             :li(next==='A'?'now':'',1,`<div class="gt">แตะสถานีที่จะขึ้นรถ</div>${next==='A'?`<div class="gs">${hint}</div>`:''}`);
   const s2=B?li('done',2,`<div class="gt">ลงที่ <b>${B.th}</b> ${code(B.id)}</div>`)
-            :li(next==='B'?'now':'',2,`<div class="gt">แตะสถานีที่จะลง</div>${next==='B'?`<div class="gs">${hint}</div>`:''}`);
-  const s3=li('',3,`<div class="gt">ดูค่าโดยสาร</div><div class="gs">คิดราคา${who()[1]} จ่ายด้วย ${cardsShort()}</div>`);
+            :li(next==='B'?'now':'',2,`<div class="gt">แตะสถานีที่จะลง</div><div class="gs">เลือกจุดหมายบนแผนที่</div>`);
+  const s3=li('',3,`<div class="gt">ดูค่าโดยสาร</div><div class="gs">ราคา${who()[1]} · ${cardsShort()}</div>`);
   return`<ol class="guide">${s1}${s2}${s3}</ol><button class="btn" id="srch" aria-keyshortcuts="/">${ICON.search}ค้นหาชื่อสถานีแทน${coarse?'':'<kbd aria-hidden="true">/</kbd>'}</button>`;
 }
 function stubBg(rt){
