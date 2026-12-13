@@ -191,6 +191,7 @@ html,body{height:100%;overflow:hidden;overscroll-behavior:none}
 .cp-t{flex:1;min-width:0;display:grid;gap:1px}
 .cp-t b{font:600 15.5px/1.35 var(--display)}
 .cp-t small{font-size:13.5px;line-height:1.35;color:var(--ink-2)}
+.cp-preview{display:block;margin-top:3px;color:var(--warn);font-weight:600}
 .cp-save{color:var(--deal);white-space:nowrap}
 .cp-b{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--deal);color:var(--deal-bg);font:600 14.5px/1 var(--text);cursor:pointer}
 .coupon.on .cp-b{background:transparent;color:var(--deal);border:1.5px solid var(--deal)}

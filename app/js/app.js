@@ -14,7 +14,9 @@ const IS_TAURI=!!(window.__TAURI__&&window.__TAURI__.core);
 let PLAN=null;
 async function computePlan(){
   if(!(A&&B)){PLAN=null;return;}
-  const pref={...PREF,today:today()};   // the date decides the common fare (2027) and where a bank card works
+  // Preview the announced 2027 policy before its start date; the fare card labels this as a preview.
+  const fareDate=today()<'2027-01-01'?'2027-01-01':today();
+  const pref={...PREF,today:fareDate};   // the date decides the common fare (2027) and where a bank card works
   try{PLAN=IS_TAURI?await window.__TAURI__.core.invoke('plan',{a:A.id,b:B.id,pref}):CORE.plan(A.id,B.id,pref);}
   catch(e){console.error(e);PLAN=null;}
 }
@@ -347,7 +349,8 @@ function renderSheet(fresh){
     `<div class="tk-fare" aria-label="${price!=null?`ค่าโดยสาร ${price} บาท${capUsed&&was>price?` หลังใช้สิทธิ จากราคาเต็ม ${was} บาท`:''}`:'ยังไม่มีราคา'}">${capUsed&&was>price?`<s class="fare-old">${was}</s>`:''}<div class="fare-n">${price!=null?price:'—'}</div><div class="tk-unit">บาท</div></div></div>`;
   // the common fare, like a discount code: each plan that lowers the price is offered, applied with one tap. One
   // plan per person, so once one is applied only that one shows; the other is pointed to where it would save more.
-  const cpn=(on,k,icon,t,small,btn,label)=>`<div class="coupon${on?' on':''}${k==='off'?' off':''}${fresh?' new':''}"><span class="cp-i">${icon}</span><div class="cp-t"><b>${t}</b><small>${small}</small></div><button class="cp-b" data-plan="${k==='off'?label:on?'':k}" aria-pressed="${!!on}"${label&&k!=='off'?` aria-label="${label}"`:''}>${btn}</button></div>`;
+  const previewNote=today()<'2027-01-01'?'<span class="cp-preview">ตัวอย่างล่วงหน้า · เริ่มใช้จริง 1 ม.ค. 2570</span>':'';
+  const cpn=(on,k,icon,t,small,btn,label)=>`<div class="coupon${on?' on':''}${k==='off'?' off':''}${fresh?' new':''}"><span class="cp-i">${icon}</span><div class="cp-t"><b>${t}</b><small>${small}${previewNote}</small></div><button class="cp-b" data-plan="${k==='off'?label:on?'':k}" aria-pressed="${!!on}"${label&&k!=='off'?` aria-label="${label}"`:''}>${btn}</button></div>`;
   let coupon='';
   if(used) coupon=used===cap
     ?cpn(1,'trip',ICON.check,'ใช้สิทธิ 17–45 บาทแล้ว',`จ่ายที่ประตู ${cap.gate} บาท ได้คืน ${cap.refund} บาทในเป๋าตังภายใน 3 วัน`,'ยกเลิก')
