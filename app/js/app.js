@@ -189,7 +189,8 @@ function pick(st,slot){
   if(slot==='A'){A=st; if(B&&B.id===A.id)B=null;}
   else if(slot==='B'){B=st; if(A&&A.id===B.id)A=null;}
   else if(!A)A=st; else if(!B){ if(st.id===A.id)return Promise.resolve(); B=st; } else {A=st;B=null;}
-  const both=!!(A&&B); if(both)expanded=false; return render().then(()=>{if(both)fitRoute();});
+  const both=!!(A&&B); if(expanded){expanded=false;discardUiBack('details');}if(both&&!folded)pushUiBack('sheet');
+  return render().then(()=>{if(both)fitRoute();});
 }
 
 /* ---------- route on the map + pins ---------- */
@@ -238,7 +239,7 @@ function renderBar(){
   bar.innerHTML=`<div class="rows">${row('A',A)}${row('B',B)}</div>`;
   // swap, and clear both; a page from an older cache may not have these buttons, so they are optional
   const sw=$('#swap'); if(sw){sw.hidden=!(A&&B); sw.innerHTML=ICON.swap; sw.onclick=()=>{[A,B]=[B,A];render();};}
-  const ca=$('#clrall'); if(ca){ca.hidden=!(A||B); ca.innerHTML=ICON.close; ca.onclick=()=>{A=B=null;expanded=false;render().then(()=>{const f=$('#bar .tx');if(f)f.focus();});};}
+  const ca=$('#clrall'); if(ca){ca.hidden=!(A||B); ca.innerHTML=ICON.close; ca.onclick=()=>{A=B=null;expanded=false;if(uiBackStack.at(-1)==='details')discardUiBack('details');discardUiBack('sheet');render().then(()=>{const f=$('#bar .tx');if(f)f.focus();});};}
   bar.querySelectorAll('.row').forEach(r=>r.onclick=e=>{
     const c=e.target.closest('[data-clr]'); if(c){if(c.dataset.clr==='A')A=null;else B=null; expanded=false; render(); return;}
     openSearch(r.dataset.slot);
@@ -347,8 +348,7 @@ function renderSheet(fresh){
     `<div class="tk-stop a"><span class="mk a"></span><span class="tk-name">${A.th} ${code(A.id)}</span></div>`+
     `<div class="tk-stop"><span class="mk b"></span><span class="tk-name">${B.th} ${code(B.id)}</span></div></div>`+
     `<div class="tk-fare" aria-label="${price!=null?`ค่าโดยสาร ${price} บาท${capUsed&&was>price?` หลังใช้สิทธิ จากราคาเต็ม ${was} บาท`:''}`:'ยังไม่มีราคา'}">${capUsed&&was>price?`<s class="fare-old">${was}</s>`:''}<div class="fare-n">${price!=null?price:'—'}</div><div class="tk-unit">บาท</div></div></div>`;
-  // the common fare, like a discount code: each plan that lowers the price is offered, applied with one tap. One
-  // plan per person, so once one is applied only that one shows; the other is pointed to where it would save more.
+  // Offer each useful plan. Once the user picks one, keep a switcher visible so they can change it on any route.
   const previewNote=today()<'2027-01-01'?'<span class="cp-preview">ตัวอย่างล่วงหน้า · เริ่มใช้จริง 1 ม.ค. 2570</span>':'';
   const cpn=(on,k,icon,t,small,btn,label)=>`<div class="coupon${on?' on':''}${k==='off'?' off':''}${fresh?' new':''}"><span class="cp-i">${icon}</span><div class="cp-t"><b>${t}</b><small>${small}${previewNote}</small></div><button class="cp-b" data-plan="${k==='off'?label:on?'':k}" aria-pressed="${!!on}"${label&&k!=='off'?` aria-label="${label}"`:''}>${btn}</button></div>`;
   let coupon='';
@@ -360,6 +360,9 @@ function renderSheet(fresh){
     +(day?cpn(0,'day',ICON.deal,`สิทธิ 40 บาทตลอดวัน <span class="cp-save">ไปกลับลด ${day.save} บาท</span>`,'แบบที่ 2 · สายสีแดงและม่วง ไปกลับวันเดียวกันจ่ายรวม 40 บาท','ใช้สิทธิ','ใช้สิทธิ 40 บาทตลอดวัน'):'');
   else{const o=PREF.cap==='trip'?day:cap, on=PLANS[PREF.cap], other=PREF.cap==='trip'?PLANS.day:PLANS.trip;
     if(o) coupon=cpn(0,'off',ICON.deal,`เลือกสิทธิ ${on.name} ไว้ ใช้กับเส้นทางนี้ไม่ได้`,`สิทธิ ${other.name} ${PREF.cap==='trip'?'ไปกลับ':''}ลดได้ ${o.save} บาท`,'เปลี่ยน',PREF.cap==='trip'?'day':'trip');}
+  const selectedBenefit=PREF.cap==='trip'?cap:PREF.cap==='day'?day:null;
+  const benefitSwitch=PREF.cap?`<section class="benefit-switch" aria-label="เลือกสิทธิ์ค่าโดยสารร่วม"><div class="benefit-switch-head"><b>สิทธิ์ที่เลือกไว้</b><small>เลือกได้ 1 แบบ</small></div><div class="benefit-options" role="group" aria-label="สลับสิทธิ์ที่ลงทะเบียน"><button class="benefit-option" data-benefit="trip" aria-pressed="${PREF.cap==='trip'}"><b>17–45 บาท / เที่ยว</b><small>${cap?`เที่ยวนี้ประหยัด ${cap.save} บาท`:'ใช้เมื่อค่าเดินทางเกิน 45 บาท'}</small></button><button class="benefit-option" data-benefit="day" aria-pressed="${PREF.cap==='day'}"><b>40 บาท / วัน</b><small>${day?`ไปกลับประหยัด ${day.save} บาท`:'ใช้กับสายสีแดงและสีม่วง'}</small></button></div><small class="benefit-hint">${selectedBenefit?'สิทธิที่เลือกคำนวณให้กับเส้นทางนี้แล้ว':'สิทธิที่เลือกยังไม่ลดค่าโดยสารเส้นทางนี้ ระบบจะแสดงราคาปกติ'}</small></section>`:'';
+  if(PREF.cap&&!selectedBenefit&&!coupon)coupon=`<div class="benefit-missing">${PREF.cap==='trip'?'สิทธิ 17–45 บาทใช้เมื่อค่าเดินทางเที่ยวนี้เกิน 45 บาทและช่วยลดราคา':'สิทธิ 40 บาทต่อวันใช้กับการเดินทางบนสายสีแดงและสีม่วง'}</div>`;
   // who pays, and the cards they pay with, each drawn as a small card; then a way to change them
   const usedIds=missing||walkOnly?[]:[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.card))];   // a 0 baht part is a walk: no card
   const ibtn=notes.length?`<button class="ibtn${warnN?' warn':''}" id="pinfo" aria-haspopup="dialog">${warnN?ICON.warn:ICON.info}${warnN?'อ่านก่อน':'รายละเอียด'}</button>`:'';
@@ -380,8 +383,9 @@ function renderSheet(fresh){
     details+=`<details class="how"><summary>${ICON.pinpt}ที่มาของราคา${ICON.chev}</summary><p class="note">${A.op==='BTS'&&r.kind==='direct'?'BTS ไม่มีราคาเด็ก ':''}เส้นทางที่แสดงเป็นการประมาณ บางคู่สถานีผู้ให้บริการอาจคิดราคาจากเส้นทางอื่น ${src.join(' ')}</p></details>`+
       `<a class="tlink" href="table.html?from=${A.id}">${ICON.ext}<span>ดูราคาจาก${A.th}ไปทุกสถานี</span>${ICON.right}</a>`;
     return details;};
-  body.innerHTML=ticket+coupon+pay+warn+sum+more+(expanded?detailsHtml():'');
+  body.innerHTML=ticket+coupon+benefitSwitch+pay+warn+sum+more+(expanded?detailsHtml():'');
   body.querySelectorAll('.cp-b').forEach(b=>b.onclick=()=>{PREF.cap=b.dataset.plan;savePref();render();});
+  body.querySelectorAll('.benefit-option').forEach(b=>b.onclick=()=>{PREF.cap=b.dataset.benefit;savePref();render();});
   if(!expanded)warmLater(detailsHtml);
   $('#more').onclick=toggleExpand; const pl=$('#prefl'); if(pl)pl.onclick=openPref;
   const ib=$('#pinfo'); if(ib)ib.onclick=()=>openInfo(notes,missing?null:pf,price);
@@ -414,9 +418,10 @@ function renderFold(){
   f.setAttribute('aria-label',(folded?'แสดง':'ย่อ')+'การ์ดค่าโดยสาร');
   f.innerHTML=`<span class="ft">${folded&&both?`${A.th} ถึง ${B.th}`:'ค่าโดยสาร'}</span>${folded&&price!=null?`<span class="fp">${price} บาท</span>`:''}${ICON.chev}`;
 }
-function setFolded(v){if(folded===v)return;folded=v;try{localStorage.setItem('sheet-folded',v?'1':'0');}catch(e){}slideSheet(renderFold);layout();}
+function setFolded(v,fromPop=false){if(folded===v)return;if(v&&expanded){expanded=false;if(!fromPop)discardUiBack('details');}
+  if(v&&!fromPop&&uiBackStack.at(-1)==='details')discardUiBack('details');if(v&&!fromPop)discardUiBack('sheet');if(!v&&A&&B)pushUiBack('sheet');folded=v;try{localStorage.setItem('sheet-folded',v?'1':'0');}catch(e){}slideSheet(renderFold);layout();}
 $('#fold').onclick=()=>setFolded(!folded);
-function toggleExpand(){if(!(A&&B&&PLAN))return;expanded=!expanded;slideSheet(()=>renderSheet(false));save();layout();}
+function toggleExpand(fromPop=false){if(!(A&&B&&PLAN))return;const next=!expanded;if(next)pushUiBack('details');else if(!fromPop)discardUiBack('details');expanded=next;slideSheet(()=>renderSheet(false));save();layout();}
 /* the handle: tap or swipe up/down */
 const grab=$('#grab'); let gy=null;
 grab.addEventListener('pointerdown',e=>{gy=e.clientY;try{grab.setPointerCapture(e.pointerId);}catch(_){}});
@@ -432,7 +437,7 @@ function save(){if(!ready)return;try{sessionStorage.setItem('fare-state',JSON.st
 function syncUrl(){
   if(!ready||IS_TAURI)return;
   const q=A&&B?`?from=${A.id}&to=${B.id}`:A?`?from=${A.id}`:'';
-  if(location.search!==q)try{history.replaceState(null,'',q||location.pathname);}catch(e){}
+  if(location.search!==q)try{history.replaceState(history.state,'',q||location.pathname);}catch(e){}
 }
 // tell screen readers what just changed
 let said='';
@@ -466,7 +471,7 @@ function openSearch(sl){
   $('#slabel').textContent=sl==='B'?'เลือกสถานีปลายทาง (ที่จะลง)':'เลือกสถานีต้นทาง (ที่จะขึ้นรถ)';
   fill(''); setTimeout(()=>$('#sq').focus(),50);
 }
-function closeSearch(back=true){
+function closeSearch(back=true,fromPop=false){
   if(!SR.classList.contains('open'))return;
   SR.classList.remove('open'); setInert(false);
   if(back&&searchFrom&&searchFrom.isConnected)searchFrom.focus(); searchFrom=null;
@@ -503,12 +508,25 @@ $('#sl').onkeydown=e=>{
 
 /* ---------- my cards + display settings ---------- */
 const modal=$('#modal'), mbox=$('#mbox'); let modalFrom=null;
+const uiBackStack=[];let skipUiBack=0;
+function pushUiBack(kind){if(IS_TAURI||uiBackStack.includes(kind))return;history.pushState({...history.state,nextStationBack:kind},'',location.href);uiBackStack.push(kind);}
+function discardUiBack(kind){if(IS_TAURI||uiBackStack.at(-1)!==kind)return;uiBackStack.pop();skipUiBack++;history.back();}
+addEventListener('popstate',()=>{
+  if(skipUiBack){skipUiBack--;return;}
+  const kind=uiBackStack.pop();if(!kind)return;
+  if(modal.classList.contains('open')){closeModal(true);pushUiBack(kind);}
+  else if(SR.classList.contains('open')){closeSearch(true,true);pushUiBack(kind);}
+  else if(menu.classList.contains('open')){setMenu(false,true);pushUiBack(kind);}
+  else if(kind==='details'&&expanded)toggleExpand(true);
+  else if(kind==='details'&&!folded)setFolded(true,true);
+  else if(kind==='sheet'&&!folded)setFolded(true,true);
+});
 function openModal(label,html){
   if(!modal.classList.contains('open'))modalFrom=document.activeElement;
   mbox.setAttribute('aria-label',label); mbox.innerHTML=html;
   modal.classList.add('open'); setInert(true); mbox.focus();
 }
-function closeModal(){
+function closeModal(fromPop=false){
   if(!modal.classList.contains('open'))return;
   modal.classList.remove('open'); setInert(false);
   if(modalFrom&&modalFrom.isConnected)modalFrom.focus(); modalFrom=null;
@@ -516,7 +534,9 @@ function closeModal(){
 // the ways to pay, grouped by who runs the line; cards are drawn like EMV cards (chip + contactless mark)
 // Rabbit's colour tells its kind (BTS): adults orange, students green, seniors purple
 const RABBIT={adult:['#f7931e','#2b1500'],student:['#3aa935','#fff'],senior:['#7d3c98','#fff']};
+const MANGMOOM={adult:['#32b7df','#fff'],senior:['#83c943','#fff'],student:['#f59a16','#fff']};
 function payColor(c){if(c.id==='bts_stored'){const r=RABBIT[PREF.who]||RABBIT.adult;return{ring:r[0],on:r[1]};}
+  if(c.id==='mrt_card'){const r=MANGMOOM[PREF.who]||MANGMOOM.adult;return{ring:r[0],on:r[1]};}
   const p=PAL[OPLINE[c.op]];return c.color?{ring:c.color[0],on:c.color[1]}:{ring:p.ring,on:p.on};}
 const OTHERLINE={srt_fare:'RN',arl_fare:'ARL',brt_cash:'BRT'};
 function miniCard(id){
@@ -560,6 +580,25 @@ function openAbout(){
   <div class="mfoot"><button class="btn primary" id="adone">ปิด</button></div>`);
   $('#aclose').onclick=closeModal; $('#adone').onclick=closeModal;
 }
+const ANNOUNCEMENT_KEY='nextstation-read-announcement',ANNOUNCEMENT_VERSION='common-fare-2027-v1';
+function updateAnnouncementDot(){
+  const b=$('#newsbtn'),read=(()=>{try{return localStorage.getItem(ANNOUNCEMENT_KEY)===ANNOUNCEMENT_VERSION;}catch(e){return false;}})();
+  b.innerHTML=ICON.deal;b.classList.toggle('unread',!read);
+  b.setAttribute('aria-label',read?'ประชาสัมพันธ์':'ประชาสัมพันธ์ มีข้อมูลใหม่ที่ยังไม่ได้อ่าน');b.title='ประชาสัมพันธ์';
+}
+function openFareAnnouncement(){
+  setMenu(false);
+  try{localStorage.setItem(ANNOUNCEMENT_KEY,ANNOUNCEMENT_VERSION);}catch(e){}
+  updateAnnouncementDot();
+  openModal('ประชาสัมพันธ์: วิธีใช้ค่าโดยสารร่วม',`<div class="mh"><h2>วิธีใช้ค่าโดยสารร่วม</h2><button class="x" id="newsclose" aria-label="ปิด">${ICON.close}</button></div>
+  <div class="promo-intro"><b>เริ่มใช้ตามมาตรการ 1 ม.ค. 2570</b><small>ตอนนี้แอปแสดงเป็นตัวอย่างล่วงหน้า สิทธิจริงให้ยึดประกาศและรายชื่อบัตรในเป๋าตัง</small></div>
+  <div class="promo-plans"><div class="promo-plan"><b>17–45 บาทต่อเที่ยว</b><p>ใช้กับรถไฟฟ้าสายที่เข้าร่วม ยกเว้น BRT ระบบคิดค่าโดยสารจริงก่อน แล้วคืนส่วนที่เกิน 45 บาทเข้าเป๋าตัง</p></div><div class="promo-plan"><b>40 บาทตลอดวัน</b><p>เลือกได้สำหรับการเดินทางบนสายสีแดงและสายสีม่วงในวันเดียวกัน</p></div></div>
+  <ol class="promo-steps"><li><span><b>ลงทะเบียนในเป๋าตัง</b><br>ใช้บัตร EMV Contactless ที่แอปแสดงว่ารองรับ เช่น แมงมุม EMV หรือบัตรเครดิต/เดบิตที่ร่วมรายการ แล้วเลือกสิทธิ์หนึ่งแบบ</span></li><li><span><b>แตะบัตรใบเดิมตลอดการเดินทาง</b><br>แตะเข้าและออกทุกสถานีด้วยบัตรที่ลงทะเบียนใบเดียวกัน รวมถึงตอนเปลี่ยนสาย</span></li><li><span><b>ตรวจเงินคืนในเป๋าตัง</b><br>สิทธิ 17–45 บาทคืนส่วนต่างตามเงื่อนไข โดยปกติภายใน 3 วัน อย่าถือว่าบัตร Rabbit หรือบัตรที่ไม่ขึ้นในเป๋าตังร่วมสิทธิ</span></li></ol>
+  <div class="inote warn">${ICON.info}<div><b>เช็กบัตรก่อนเดินทาง</b><p>รายชื่อบัตรและเงื่อนไขอาจต่างกันตามมาตรการ ให้เลือกเฉพาะบัตรที่เป๋าตังแสดงว่าลงทะเบียนได้ ค่าโดยสารจริงให้ยึดตามประกาศผู้ให้บริการ</p></div></div>
+  <p class="msub"><a href="https://www.thaigov.go.th/th/news/171684" target="_blank" rel="noopener">อ่านประกาศรัฐบาล ${ICON.ext}</a></p>
+  <div class="mfoot"><button class="btn primary" id="newsdone">เข้าใจแล้ว</button></div>`);
+  $('#newsclose').onclick=closeModal;$('#newsdone').onclick=closeModal;
+}
 // the dialog's ways to pay, by kind; each drawn after the real card or token (not a copy of it) with the lines it works on
 const PAYGROUPS=[['บัตรใช้ประจำ','ใช้ได้หลายเที่ยว ราคาตามประเภทผู้โดยสาร',['bts_stored','mrt_card']],
   ['บัตรเครดิต / เดบิต','แตะจ่ายที่ประตูได้เลย คิดราคาบุคคลทั่วไป',['emv']],
@@ -576,19 +615,21 @@ const ART={
   mrt_token:`<i class="rim"></i><b class="wm">MRT</b>`};
 const RKIND={adult:'ADULT',student:'STUDENT',senior:'SENIOR'};
 const rabbitStyle=()=>{const p=payColor(CARDS[0]);return` style="--rb:${p.ring};--rbo:${p.on}" data-kind="${RKIND[PREF.who]||'ADULT'}"`;};
+const mangmoomStyle=()=>{const p=payColor(CARDS[2]);return` style="--mm:${p.ring}" data-kind="${PREF.who}"`;};
 function openPref(){
   openModal('บัตรของฉัน',`<div class="mh"><h2>บัตรของฉัน</h2><button class="x" id="pclose" aria-label="ปิด">${ICON.close}</button></div>
   <p class="msub">เลือกแล้วใช้ได้ทันที แอปจำไว้ในเครื่องนี้</p>
   <h3 id="who-h">ผู้โดยสาร</h3><div class="whogrid" role="radiogroup" aria-labelledby="who-h">`+WHO.map(([k,n,,d])=>`<label class="opt${PREF.who===k?' on':''}"><input type="radio" class="sr" name="who" value="${k}"${PREF.who===k?' checked':''}><span class="ot">${n}</span>${d?`<small>${d}</small>`:''}<span class="tick" aria-hidden="true">${ICON.check}</span></label>`).join('')+`</div>`+
   `<h3>จ่ายด้วย<small>เลือกได้หลายอย่าง แอปจะใช้แบบที่ถูกที่สุดในแต่ละช่วง</small></h3>`+PAYGROUPS.map(([h,s,ids])=>`<div class="pgrp"><div class="pg-h"><b>${h}</b><small>${s}</small></div><div class="wallet">`+ids.map(id=>{const c=CARDS.find(x=>x.id===id),on=!!PREF.cards[id];
-    return`<label class="pay${on?' on':''}"><input type="checkbox" class="sr" data-card="${id}"${on?' checked':''}><span class="art art-${id}" aria-hidden="true"${id==='bts_stored'?rabbitStyle():''}>${ART[id]}</span><span class="pc"><span class="nm">${c.short}</span><span class="use">${PAYUSE[id].map(([l,n])=>`<i data-l="${l}" style="--c:${PAL[l].ring}">${n}</i>`).join('')}</span></span><span class="tick" aria-hidden="true">${ICON.check}</span></label>`;}).join('')+`</div></div>`).join('')+
+    return`<label class="pay${on?' on':''}"><input type="checkbox" class="sr" data-card="${id}"${on?' checked':''}><span class="art art-${id}" aria-hidden="true"${id==='bts_stored'?rabbitStyle():id==='mrt_card'?mangmoomStyle():''}>${ART[id]}</span><span class="pc"><span class="nm">${c.short}</span><span class="use">${PAYUSE[id].map(([l,n])=>`<i data-l="${l}" style="--c:${PAL[l].ring}">${n}</i>`).join('')}</span></span><span class="tick" aria-hidden="true">${ICON.check}</span></label>`;}).join('')+`</div></div>`).join('')+
   `  <details class="how"><summary>ราคาคิดอย่างไร${ICON.chev}</summary><p class="note">Rabbit ใช้ราคา “เติมเงิน” จากเว็บ BTS ตามประเภทผู้โดยสาร (สีบัตร: ส้ม บุคคลทั่วไป เขียว นักเรียน ม่วง ผู้สูงอายุ) แมงมุม EMV ใช้ราคา “บัตรโดยสาร” จากเว็บ BEM ตามประเภทผู้โดยสาร (MRT เลิกใช้บัตร MRT แบบเดิมตั้งแต่ 1 มิ.ย. 2569) บัตรเครดิต / เดบิตแบบแตะจ่ายคิดราคาบุคคลทั่วไป ใช้ได้กับ MRT สายสีชมพู และสายสีเหลือง ส่วนสายสีเขียวและสายสีทองเริ่มรับตั้งแต่ 1 ม.ค. 2570 ${UI.otherNote}</p></details>
   <p class="credit">© 2026 <a href="https://github.com/thanakorn-official" target="_blank" rel="noopener">thanakorn-official</a> · สงวนลิขสิทธิ์</p>
   <div class="mfoot"><button class="btn primary" id="pdone">เสร็จ</button></div>`);
   // update in place, so keyboard focus stays on the option just changed
   const sync=()=>mbox.querySelectorAll('.opt,.pay').forEach(l=>l.classList.toggle('on',l.querySelector('input').checked));
   mbox.querySelectorAll('input[name=who]').forEach(i=>i.onchange=()=>{PREF.who=i.value;savePref();sync();render();
-    const rb=mbox.querySelector('.art-bts_stored'),p=payColor(CARDS[0]);rb.style.setProperty('--rb',p.ring);rb.style.setProperty('--rbo',p.on);rb.dataset.kind=RKIND[PREF.who]||'ADULT';});
+    const rb=mbox.querySelector('.art-bts_stored'),rp=payColor(CARDS[0]);rb.style.setProperty('--rb',rp.ring);rb.style.setProperty('--rbo',rp.on);rb.dataset.kind=RKIND[PREF.who]||'ADULT';
+    const mm=mbox.querySelector('.art-mrt_card'),mp=payColor(CARDS[2]);mm.style.setProperty('--mm',mp.ring);mm.dataset.kind=PREF.who;});
   mbox.querySelectorAll('input[data-card]').forEach(i=>i.onchange=()=>{PREF.cards[i.dataset.card]=i.checked;savePref();sync();render();});
   $('#pdone').onclick=closeModal; $('#pclose').onclick=closeModal;
 }
@@ -597,9 +638,10 @@ theme.on(()=>mbox.querySelectorAll('.use i').forEach(i=>i.style.setProperty('--c
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
 $('#prefbtn').onclick=openPref;
 $('#aboutbtn').innerHTML=ICON.info; $('#aboutbtn').onclick=()=>{setMenu(false);openAbout();};
+updateAnnouncementDot();$('#newsbtn').onclick=openFareAnnouncement;
 /* the menu (cards, theme): opens beside its button; a tap elsewhere or Escape closes it */
 const menu=$('#menu'), menubtn=$('#menubtn');
-function setMenu(open){menu.classList.toggle('open',open);menubtn.setAttribute('aria-expanded',String(open));$('#mitems').inert=!open;}
+function setMenu(open,fromPop=false){menu.classList.toggle('open',open);menubtn.setAttribute('aria-expanded',String(open));$('#mitems').inert=!open;}
 const closeMenu=()=>{if(menu.classList.contains('open')){setMenu(false);return true;}return false;};
 menubtn.onclick=()=>setMenu(!menu.classList.contains('open'));
 addEventListener('pointerdown',e=>{if(!menu.contains(e.target)&&!modal.contains(e.target))closeMenu();},true);
@@ -608,6 +650,21 @@ addEventListener('keydown',e=>{
   const typing=/^(INPUT|TEXTAREA|SELECT)$/.test((document.activeElement||{}).tagName||'');
   if(e.key==='/'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!typing&&!modal.classList.contains('open')&&!SR.classList.contains('open')){e.preventDefault();openSearch(!A?'A':'B');}
 });
+function handleUiBack(){
+  if(modal.classList.contains('open')){closeModal();return true;}
+  if(SR.classList.contains('open')){closeSearch();return true;}
+  if(menu.classList.contains('open')){setMenu(false);return true;}
+  if(expanded){toggleExpand();return true;}
+  if(!folded){setFolded(true);return true;}
+  if(popEl){closePop();return true;}
+  return false;
+}
+if(IS_TAURI&&window.__TAURI__.app&&typeof window.__TAURI__.app.onBackButtonPress==='function'){
+  window.__TAURI__.app.onBackButtonPress(({canGoBack})=>{
+    if(handleUiBack())return;
+    if(canGoBack)history.back();else window.__TAURI__.app.exit(0);
+  }).catch(console.error);
+}
 
 /* ---------- install as an app, from the menu: Android (and desktop Chrome / Edge) open the browser's own install prompt;
    iOS has no such prompt, so it shows the Share > Add to Home Screen steps ---------- */
@@ -663,7 +720,7 @@ try{ // after a reload: same stations, same view
   const q=new URLSearchParams(location.search), qa=ST[(q.get('from')||'').toUpperCase()]||null, qb=ST[(q.get('to')||'').toUpperCase()]||null;
   if((qa||qb)&&!(A===qa&&B===(qb===qa?null:qb))){A=qa;B=qb===qa?null:qb;expanded=false;restored=false;}
 }
-ready=true; const firstRender=render(); firstRender.then(()=>{if(!restored){if(A&&B)fitRoute();else if(A||B){const st=A||B;centerOn(CO[st.id][0]*W,CO[st.id][1]*W,0.8);}else homeView();}});
+ready=true; const firstRender=render(); firstRender.then(()=>{if(!restored){if(A&&B)fitRoute();else if(A||B){const st=A||B;centerOn(CO[st.id][0]*W,CO[st.id][1]*W,0.8);}else homeView();}if(A&&B&&!folded)pushUiBack('sheet');});
 /* the opening animation lifts once the first view is drawn and the map picture has arrived (or after 6 s, whatever happens) */
 (function(){const sp=$('#splash'); if(!sp||document.documentElement.classList.contains('nosplash')){if(sp)sp.remove();return;}
   const mapIn=new Promise(r=>{if(base.complete&&base.naturalWidth)r();else{base.addEventListener('load',r,{once:true});base.addEventListener('error',r,{once:true});}});
