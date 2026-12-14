@@ -199,6 +199,7 @@ function tap(cx,cy){
   popEl.addEventListener('pointerdown',e=>e.stopPropagation()); world.appendChild(popEl);
 }
 function pick(st,slot){
+  if(!wide())setFolded(true);   // phones: the card stays down while stations are picked, so the map and the route show
   if(slot==='A'){A=st; if(B&&B.id===A.id)B=null;}
   else if(slot==='B'){B=st; if(A&&A.id===B.id)A=null;}
   else if(!A)A=st; else if(!B){ if(st.id===A.id)return Promise.resolve(); B=st; } else {A=st;B=null;}
@@ -253,7 +254,7 @@ function renderBar(){
   const bar=$('#bar');
   bar.innerHTML=`<div class="rows">${row('A',A)}${row('B',B)}</div>`;
   // swap, and clear both; a page from an older cache may not have these buttons, so they are optional
-  const sw=$('#swap'); if(sw){sw.hidden=!(A&&B); sw.innerHTML=ICON.swap; sw.onclick=()=>{[A,B]=[B,A];render();};}
+  const sw=$('#swap'); if(sw){sw.hidden=!(A&&B); sw.innerHTML=ICON.swap; sw.onclick=()=>{if(!wide())setFolded(true);[A,B]=[B,A];render();};}
   const ca=$('#clrall'); if(ca){ca.hidden=!(A||B); ca.innerHTML=ICON.close; ca.onclick=()=>{A=B=null;expanded=false;if(uiBackStack.at(-1)==='details')discardUiBack('details');discardUiBack('sheet');render().then(()=>{const f=$('#bar .tx');if(f)f.focus();});};}
   bar.querySelectorAll('.row').forEach(r=>r.onclick=e=>{
     const c=e.target.closest('[data-clr]'); if(c){if(c.dataset.clr==='A')A=null;else B=null; expanded=false; render(); return;}
@@ -371,7 +372,8 @@ function renderSheet(fresh){
   const chip=(t,c)=>`<i style="--c:${c}">${t}</i>`;
   let coupon=(cap?cpn('trip',ICON.train,'จ่ายสูงสุด 45 บาท',cap.used?`✓ ใช้อยู่ · คืน ${cap.refund} บาท`:`เที่ยวนี้ลด ${cap.save} บาท`,'ต่อ 1 เที่ยว',chip('8 สาย','var(--deal)')):'')+
     (day?cpn('day',ICON.sun,`${dayMax()} บาทตลอดวัน`,day.used?(day.refund?`✓ ใช้อยู่ · คืน ${day.refund} บาท`:'✓ ใช้อยู่'):`ไปกลับลด ${day.save} บาท`,'นั่งกี่เที่ยวก็ได้ใน 1 วัน',chip('สายแดง','#b51412')+chip('สายม่วง','#8b3a9c')):'');
-  if(coupon)coupon+=`<p class="cp-note">${today()<'2027-01-01'?'<b class="cp-preview">ตัวอย่าง เริ่มจริง 1 ม.ค. 2570</b> · ':''}จ่ายเต็มที่ประตูก่อน แล้วคืนเข้าเป๋าตังใน 3 วัน</p>`;
+  const step=(icon,t)=>`<span><i>${icon}</i>${t}</span>`;   // how the discount comes back, as three pictures
+  if(coupon)coupon+=`<div class="cp-note">${today()<'2027-01-01'?'<b class="cp-preview">ตัวอย่าง เริ่มจริง 1 ม.ค. 2570</b>':''}<div class="cp-steps">${step(ICON.card,'จ่ายเต็ม<br>ที่ประตู')}${ICON.arrow}${step(ICON.clock,'รอไม่เกิน<br>3 วัน')}${ICON.arrow}${step(ICON.coins,'ส่วนต่างคืน<br>เข้าเป๋าตัง')}</div></div>`;
   // who pays, and the cards they pay with, each drawn as a small card; then a way to change them
   const usedIds=missing||walkOnly?[]:[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.card))];   // a 0 baht part is a walk: no card
   const ibtn=notes.length?`<button class="ibtn${warnN?' warn':''}" id="pinfo" aria-haspopup="dialog">${warnN?ICON.warn:ICON.info}${warnN?'อ่านก่อน':'รายละเอียด'}</button>`:'';
@@ -525,7 +527,7 @@ const uiBackStack=[];let skipUiBack=0;
 function pushUiBack(kind){if(IS_TAURI||uiBackStack.includes(kind))return;history.pushState({...history.state,nextStationBack:kind},'',location.href);uiBackStack.push(kind);}
 function discardUiBack(kind){if(IS_TAURI||uiBackStack.at(-1)!==kind)return;uiBackStack.pop();skipUiBack++;history.back();}
 addEventListener('popstate',()=>{
-  if(skipUiBack){skipUiBack--;return;}
+  if(skipUiBack){skipUiBack--;syncUrl();return;}   // going back restores the old address; put the current trip's back
   const kind=uiBackStack.pop();if(!kind)return;
   if(modal.classList.contains('open')){closeModal(true);pushUiBack(kind);}
   else if(SR.classList.contains('open')){closeSearch(true,true);pushUiBack(kind);}
@@ -757,7 +759,7 @@ addEventListener('appinstalled',()=>{installEvt=null;installing=false;showInstal
 function layout(){
   const h=$('#sheet').offsetHeight, root=document.documentElement.style;
   root.setProperty('--sheet-h',(wide()?0:h)+'px'); root.setProperty('--top-h',$('#top').offsetHeight+'px');
-  $('#ctl').classList.toggle('hide',!wide()&&h>innerHeight*.55);
+  $('#ctl').classList.toggle('hide',!wide()&&innerHeight-h-$('#top').offsetHeight<80);   // no room between the cards and the sheet
   if(!mapmsg.hidden)placeMsg();
 }
 if('ResizeObserver' in window){const ro=new ResizeObserver(layout);ro.observe($('#sheet'));ro.observe($('#top'));}

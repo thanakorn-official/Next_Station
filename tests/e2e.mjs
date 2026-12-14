@@ -21,7 +21,9 @@ async function open(opts) {
 }
 const state = p => p.evaluate(() => { const s = window.__app.state(); return { A: s.A && s.A.id, B: s.B && s.B.id, s: s.s, tx: s.tx, ty: s.ty }; });
 const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
-const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.clear(); window.__app.pick(a); window.__app.pick(z); }, [a, z]); await p.waitForTimeout(350); };
+// phones keep the card down after a station is picked; raise it to read or press what is inside
+const up = async p => { if (await p.$('#sheet.folded:not(.empty)')) { await p.click('#grab'); await p.waitForTimeout(450); } };
+const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.clear(); window.__app.pick(a); window.__app.pick(z); }, [a, z]); await p.waitForTimeout(350); await up(p); };
 
 /* ---------- phone, light ---------- */
 {
@@ -35,10 +37,12 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   const pos = await p.evaluate(() => { const a = window.__app.state(), c = window.COORDS.N4; return { x: a.tx + c[0] * 1932 * a.s, y: a.ty + c[1] * 1932 * a.s }; });
   await p.touchscreen.tap(pos.x, pos.y); await p.waitForTimeout(600);
   ok((await state(p)).A === 'N4', 'tapping N4 on the map sets the origin', JSON.stringify(await state(p)));
+  ok(!!(await p.$('#sheet.folded')), 'on a phone the card stays down once a station is picked');
+  await up(p);
   ok((await text(p, '.guide li.now')).includes('แตะสถานีที่จะลง'), 'then step 2 asks for the destination');
 
   // destination by search
-  await p.click('#srch'); await p.fill('#sq', 'BL26'); await p.click('#sl .it'); await p.waitForTimeout(500);
+  await p.click('#srch'); await p.fill('#sq', 'BL26'); await p.click('#sl .it'); await p.waitForTimeout(500); await up(p);
   ok((await state(p)).B === 'BL26', 'search sets the destination');
   ok(await p.isVisible('.ticket'), 'ticket shows once both stations are set');
 
@@ -68,7 +72,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.click('#idone2'); await p.waitForTimeout(250);
 
   // swap, clear, recent trips
-  await p.click('#swap'); await p.waitForTimeout(300);
+  await p.click('#swap'); await p.waitForTimeout(300); await up(p);
   ok(JSON.stringify(await state(p)).includes('"A":"BL10","B":"E1"'), 'swap button swaps origin and destination');
   await p.click('[data-clr=A]'); await p.click('[data-clr=B]'); await p.waitForTimeout(300);
   ok((await state(p)).A === null && !(await p.isVisible('#sheet')), 'clearing both hides the sheet again');
