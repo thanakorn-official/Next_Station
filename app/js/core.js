@@ -76,7 +76,7 @@ function createCore(D,CO,createRouter){
   // pays that. BRT: cash, or a Rabbit card (students and seniors pay less with it).
   // A bank card (EMV contactless) pays the adult fare, on MRT and, of the BTS lines, only on Pink and Yellow (a part
   // on one of those must keep to that one line); from 1 Jan 2027 on every BTS line. pref.today: 'YYYY-MM-DD'.
-  const EMV_ALL='2027-01-01', CAP_FROM='2027-01-01', CAP_TO='2027-12-31', CAP=45, DAY=40;
+  const EMV_ALL='2027-01-01', CAP_FROM='2027-01-01', CAP_TO='2027-12-31', CAP=45, DAY=40, DAY_STUDENT=30;
   const onLine=(id,l)=>ST[id]&&ST[id].lines.includes(l);
   const emvOk=(op,a,b,today)=>op==='MRT'||(op==='BTS'&&((today||'')>=EMV_ALL||['4','5'].some(l=>onLine(a,l)&&onLine(b,l))));
   function optionsFor(op,f,pref,a,b){
@@ -138,7 +138,7 @@ function createCore(D,CO,createRouter){
     const legs=(r.legs||[]).filter(l=>l.from!==l.to);
     if(!legs.length||!legs.every(l=>l.op==='SRT'||(l.op==='MRT'&&onLine(l.from,'PP')&&onLine(l.to,'PP'))))return null;
     const e=emvLegs(r,pref,[]); if(!e)return null;
-    const net=Math.min(e.gate,DAY), save=2*normalTotal-DAY;
+    const max=pref.who==='student'?DAY_STUDENT:DAY, net=Math.min(e.gate,max), save=2*normalTotal-max;
     return save>0?{save,gate:e.gate,net,refund:e.gate-net,parts:e.parts,total:net}:null;
   }
   function plan(a,b,pref){
