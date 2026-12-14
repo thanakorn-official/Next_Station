@@ -27,8 +27,8 @@ function createCore(D,CO,createRouter){
   // how long a part is: stops ridden on the operator's own lines, WALKCOST for each walk between systems
   const DC={};
   const len=(op,x,y)=>{if(x===y)return 0;const k=op+'|'+x;return(DC[k]||(DC[k]=ROUTER.dist(x,[op])))[y];};
-  function fare(aId,bId,who){
-    const a=ST[aId],b=ST[bId]; who=who||'adult';
+  function candidates(aId,bId,who){
+    const a=ST[aId],b=ST[bId];
     const cands=[];
     const rank=t=>t[who]!=null?[0,t[who]]:[1,t.adult];
     const consider=(legs,via,viaIds)=>{
@@ -53,6 +53,10 @@ function createCore(D,CO,createRouter){
         consider([{op:a.op,from:aId,to:x1,f:f1},{op:m,from:y1,to:x2,f:f2},{op:b.op,from:y2,to:bId,f:f3}],[l1,l2],[x1,y1,x2,y2]);
       }
     }
+    return cands;
+  }
+  function fare(aId,bId,who){
+    const cands=candidates(aId,bId,who||'adult');
     if(!cands.length)return{kind:'missing'};
     // the shortest way, or one at most a walk longer that costs the passenger less (it takes about as long)
     const min=Math.min(...cands.map(c=>c.L));
@@ -146,7 +150,30 @@ function createCore(D,CO,createRouter){
     const r=fare(a,b,pref&&pref.who);
     return{fare:r,route:composeRoute(a,b,r)||null,price:r.kind==='missing'?null:priceFor(r,pref)};
   }
-  return{ST,fare,composeRoute,priceFor,plan};
+  // the ways to offer between two stations: the shortest first, then the cheapest if that is another one, then one
+  // more. Ways much longer than the shortest, or that pass a station twice, are left out.
+  function options(a,b,pref){
+    if(!ST[a]||!ST[b]||a===b)return[];
+    const who=(pref&&pref.who)||'adult', cands=candidates(a,b,who);
+    if(!cands.length)return[];
+    const min=Math.min(...cands.map(c=>c.L)), seen=new Set(), list=[];
+    const cost=o=>o.price.total==null?Infinity:o.price.total;
+    for(const c of cands.filter(c=>c.L<=min+3*ROUTER.WALKCOST).sort((x,y)=>x.L-y.L||x.p[0]-y.p[0]||x.p[1]-y.p[1])){
+      const route=composeRoute(a,b,c.r); if(!route)continue;
+      const stops=[]; route.legs.forEach(l=>(l.walk?[l.from,l.to]:l.stops).forEach(id=>{if(stops[stops.length-1]!==id)stops.push(id);}));
+      const key=stops.join(); if(seen.has(key)||new Set(stops).size!==stops.length)continue; seen.add(key);
+      list.push({fare:c.r,route,price:priceFor(c.r,pref),L:c.L});
+    }
+    if(!list.length)return[];
+    const first=list[0], cheap=list.reduce((x,y)=>cost(y)<cost(x)?y:x), out=[first];
+    if(cheap!==first)out.push(cheap);
+    const more=list.find(o=>!out.includes(o)&&(o.L<=min+ROUTER.WALKCOST||cost(o)<=cost(first)));
+    if(more)out.push(more);
+    const low=Math.min(...out.map(cost));
+    out.forEach((o,i)=>{o.short=i===0;o.cheap=cost(o)===low&&(i===0||cost(first)>low);});
+    return out;
+  }
+  return{ST,fare,composeRoute,priceFor,plan,options};
 }
 root.createCore=createCore; if(typeof module!=='undefined')module.exports={createCore};
 })(typeof window!=='undefined'?window:globalThis);

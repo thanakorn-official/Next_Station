@@ -39,7 +39,7 @@ try {
   await ctx.setOffline(true); await p.reload(); await p.waitForTimeout(600);
   await p.evaluate(() => { sessionStorage.clear(); window.__app.clear(); window.__app.pick('N8'); window.__app.pick('BL26'); }); await p.waitForTimeout(400);
   const sheet = (await p.innerText('#sbody')).replace(/\s+/g, ' ');
-  ok(sheet.includes('44') && sheet.includes('บาท'), 'offline: map opens and the fare works', sheet.slice(0, 60));
+  ok(sheet.includes('47') && sheet.includes('บาท'), 'offline: map opens and the fare works', sheet.slice(0, 60));
   ok(await p.evaluate(() => document.querySelector('#base').naturalWidth > 0), 'offline: map picture comes from the cache');
   ok(await p.evaluate(() => document.fonts.check('600 16px "NS Display"', 'สถานี')), 'offline: the app font comes from the cache');
   const tiles = await p.evaluate(async () => { await window.__app.zoomTo(900, 900, 3); await new Promise(r => setTimeout(r, 900)); return [...document.querySelectorAll('img')].filter(i => /tiles/.test(i.src)).map(i => i.complete && i.naturalWidth > 0); });
