@@ -373,6 +373,8 @@ button:active{transform:scale(.985)}
 .how summary .i{width:16px;height:16px;transition:transform .2s}
 .how[open] summary .i{transform:rotate(180deg)}
 .how .note{margin-top:2px}
+.how .about{margin-top:4px}
+.about b{color:var(--ink)}
 /* the done button stays in reach at the bottom while the dialog scrolls */
 .mfoot{position:sticky;bottom:calc(-18px - var(--safe-b));z-index:2;margin:14px -18px calc(-18px - var(--safe-b));padding:12px 18px calc(14px + var(--safe-b));background:var(--surface);border-top:1px solid var(--rule)}
 /* ways to pay, by kind (stored-value cards; bought at the station): each drawn after the real thing, not a copy of
