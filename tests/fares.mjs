@@ -113,6 +113,8 @@ ok(brtIn > 0, `trips with a BRT part keep paying BRT (${brtIn} trips)`);
 const rp = capAt('RN10', 'PP01', '2027-03-01', 'day');
 ok(rp.total === 40 && rp.day.used && !rp.cap.used && rp.day.refund === 44, `Rangsit -> Khlong Bang Phai on the day plan: ${rp.total}`);
 ok(capAt('RN10', 'PP01', '2026-12-31', 'day').day == null, 'no day plan before 2027');
+const rs = capAt('RN10', 'PP01', '2027-03-01', 'day', 'student');
+ok(rs.total === 30 && rs.day.net === 30, `students pay at most 30 a day: ${rs.total}`);
 const RP = new Set(['RN', 'RW', 'PP']);
 let dayed = 0, dayBad = 0;
 for (const a of ids) for (const b of ids) {

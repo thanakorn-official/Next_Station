@@ -42,7 +42,8 @@ try{const sv=JSON.parse(localStorage.getItem('fare-pref')||'null');if(sv){PREF.w
 const START_QUERY=location.search;   // the app tidies the address bar after reading it
 const TODAY_Q=(/[?&]today=(\d{4}-\d\d-\d\d)/.exec(location.search)||[])[1];   // read once: the address is tidied after load
 function today(){if(TODAY_Q)return TODAY_Q;const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
-const PLANS={trip:{name:'17–45 บาท'},day:{name:'40 บาทตลอดวัน'}};   // the common fare's two plans
+const PLANS={trip:{name:'17–45 บาท'},day:{get name(){return`${dayMax()} บาทตลอดวัน`;}}};   // the common fare's two plans
+const dayMax=()=>PREF.who==='student'?30:40;   // the day plan's ceiling: students pay less
 const savePref=()=>{try{localStorage.setItem('fare-pref',JSON.stringify(PREF));}catch(e){}};
 const who=()=>WHO.find(w=>w[0]===PREF.who);
 const cardsShort=()=>CARDS.filter(c=>PREF.cards[c.id]).map(c=>c.short).join(' + ')||'ยังไม่ได้เลือกบัตร';
@@ -333,7 +334,7 @@ function renderSheet(fresh){
     ||(r.kind==='direct'&&t.adult===0&&t.stops===0&&!!rt&&rt.legs.every(l=>l.walk));   // one station on two BTS lines, e.g. Krung Thon Buri
   const price=missing?null:pf.total, cap=missing?null:pf.cap||null, day=missing?null:pf.day||null;
   const used=cap&&cap.used?cap:day&&day.used?day:null, capUsed=!!used, plan=used===day?PLANS.day:PLANS.trip;
-  const was=!used?null:used===cap?price+cap.save:(day.save+40)/2;   // the price on the user's own cards
+  const was=!used?null:used===cap?price+cap.save:(day.save+dayMax())/2;   // the price on the user's own cards
   const lc=rt&&rt.legs.find(l=>!l.walk)?PAL[rt.legs.find(l=>!l.walk).line].ring:'var(--ink-2)';   // the first line ridden tints the cards
   const xfers=rt?Math.max(0,rt.legs.filter(l=>!l.walk).length-1):(t.transfers||0);   // times you change trains, as drawn
   // summary: how long, how many stations, whether you change trains
@@ -350,8 +351,8 @@ function renderSheet(fresh){
     if(fb.length) notes.push([1,`ไม่ได้เลือกบัตรที่ใช้กับ ${fb.join(' และ ')}`,`จึงคิดราคา${fb.map(o=>o==='MRT'?'เหรียญ MRT':'ตั๋วเที่ยวเดียว BTS').join(' และ ')} ที่ซื้อได้ที่สถานี ถ้ามีบัตร กด “เปลี่ยนบัตร” แล้วเลือกบัตรนั้น`]);
     if(price==null) notes.push([1,'บัตรที่เลือกใช้ไม่ได้',`บัตรที่เลือกไว้ใช้กับ ${[...new Set(pf.missing)].join(' และ ')} ไม่ได้ กด “เปลี่ยนบัตร” เพื่อเลือกบัตรที่มี`]);
     const ops=[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.op))];
-    if(pf.cap||pf.day) notes.push([0,'ค่าโดยสารร่วมมี 2 แบบ ต้องเลือกแบบเดียว','แบบที่ 1 ค่าโดยสาร 17–45 บาทต่อเที่ยว ทุกสายยกเว้น BRT แบบที่ 2 จ่าย 40 บาทนั่งได้ทั้งวัน เฉพาะสายสีแดงและสายสีม่วง เลือกแบบตอนลงทะเบียนในแอปเป๋าตัง คนละ 1 แบบ 1 บัตร ใช้ได้ 1 ม.ค. – 31 ธ.ค. 2570 เฉพาะคนสัญชาติไทย']);
-    if(pf.day) notes.push([0,'แบบที่ 2: 40 บาทตลอดวัน','นั่งสายสีแดงและสายสีม่วงกี่เที่ยวก็ได้ในวันเดียวกัน จ่ายรวมไม่เกิน 40 บาท ที่ประตูตัดเงินตามราคาปกติ แล้วคืนส่วนที่เกินเข้าเป๋าตัง ส่วนลดที่แอปแสดงคิดจากการเดินทางไปกลับในวันเดียวกัน แอปใช้เพดาน 40 บาทกับผู้โดยสารทุกประเภท ซึ่งอาจต่างจากประกาศของแต่ละประเภท']);
+    if(pf.cap||pf.day) notes.push([0,'ค่าโดยสารร่วมมี 2 แบบ ต้องเลือกแบบเดียว','แบบที่ 1 ค่าโดยสาร 17–45 บาทต่อเที่ยว ทุกสายยกเว้น BRT แบบที่ 2 จ่าย 40 บาท (นักเรียน นักศึกษา 30 บาท) นั่งได้ทั้งวัน เฉพาะสายสีแดงและสายสีม่วง เลือกแบบตอนลงทะเบียนในแอปเป๋าตัง คนละ 1 แบบ 1 บัตร ใช้ได้ 1 ม.ค. – 31 ธ.ค. 2570 เฉพาะคนสัญชาติไทย']);
+    if(pf.day) notes.push([0,`แบบที่ 2: ${dayMax()} บาทตลอดวัน`,`นั่งสายสีแดงและสายสีม่วงกี่เที่ยวก็ได้ในวันเดียวกัน จ่ายรวมไม่เกิน ${dayMax()} บาท ที่ประตูตัดเงินตามราคาปกติ แล้วคืนส่วนที่เกินเข้าเป๋าตัง ส่วนลดที่แอปแสดงคิดจากการเดินทางไปกลับในวันเดียวกัน เพดานของนักเรียน นักศึกษาคือ 30 บาท คนอื่น 40 บาท`]);
     if(pf.cap) notes.push([0,'แบบที่ 1: 17–45 บาทต่อเที่ยว','บัตร EMV ที่ลงทะเบียนในเป๋าตัง (เปิดลงทะเบียน 15 ธ.ค. 2569) ใช้บัตรใบเดียวแตะเข้าออกทุกช่วง เปลี่ยนสายภายใน 30 นาทีที่จุดเชื่อมต่อ และเดินทางรวมไม่เกิน 3 ชั่วโมง ที่ประตูจะตัดเงินเต็มราคาก่อน แล้วคืนส่วนที่เกิน 45 บาทเข้าเป๋าตังภายใน 3 วัน บัตร Rabbit ใบเดิมและ BRT ไม่ร่วมมาตรการ มาตรการไม่คิดค่าแรกเข้าซ้ำเมื่อเปลี่ยนสาย แต่ยังไม่มีตารางราคาประกาศ แอปจึงแสดงเพดาน 45 บาท ราคาจริงอาจต่ำกว่านี้']);
     if(r.kind==='cross'&&ops.length>1&&!capUsed) notes.push([0,`ราคารวม ${ops.length} ระบบ`,`ราคานี้คือ ${ops.join(' กับ ')} รวมกัน ต้องออกจากระบบหนึ่งแล้วจ่ายใหม่อีกระบบ ที่ ${r.via.join(' และ ')} ผู้ให้บริการไม่ได้ประกาศราคารวมนี้เอง แอปบวกราคาของแต่ละระบบให้`]);
     if(t.est) notes.push([0,'ราคา BTS ส่วนนี้แอปคำนวณเอง','บวกราคาของแต่ละสาย เพราะเว็บ BTS ไม่มีราคาคู่นี้ หรือให้ราคาที่ไม่ได้รวมค่าสายสีเหลือง ชมพู หรือทอง']);
@@ -368,15 +369,15 @@ function renderSheet(fresh){
   let coupon='';
   if(used) coupon=used===cap
     ?cpn(1,'trip',ICON.check,'คำนวณแบบ 17–45 บาท / เที่ยว',`จ่าย ${cap.gate} บาท · คืน ${cap.refund} บาทใน G-Wallet ภายใน 3 วัน`,'ยกเลิก')
-      +(day&&day.net<price?cpn(0,'off',ICON.deal,'สิทธิ 40 บาทตลอดวัน ถูกกว่าสำหรับเส้นทางนี้',`เที่ยวนี้ ${day.net} บาท ไปกลับวันเดียวกันรวม 40 บาท`,'เปลี่ยน','day'):'')
-    :cpn(1,'day',ICON.check,'คำนวณแบบ 40 บาท / วัน',(day.refund?`จ่าย ${day.gate} บาท · คืน ${day.refund} บาทใน G-Wallet`:'')+(day.net>=40?' · วันนี้แดง/ม่วงไม่จ่ายเพิ่ม':` · วันนี้เหลือ ${40-day.net} บาท`),'ยกเลิก');
+      +(day&&day.net<price?cpn(0,'off',ICON.deal,`สิทธิ ${dayMax()} บาทตลอดวัน ถูกกว่าสำหรับเส้นทางนี้`,`เที่ยวนี้ ${day.net} บาท ไปกลับวันเดียวกันรวม ${dayMax()} บาท`,'เปลี่ยน','day'):'')
+    :cpn(1,'day',ICON.check,`คำนวณแบบ ${dayMax()} บาท / วัน`,(day.refund?`จ่าย ${day.gate} บาท · คืน ${day.refund} บาทใน G-Wallet`:'')+(day.net>=dayMax()?' · วันนี้แดง/ม่วงไม่จ่ายเพิ่ม':` · วันนี้เหลือ ${dayMax()-day.net} บาท`),'ยกเลิก');
   else if(!PREF.cap) coupon=(cap?cpn(0,'trip',ICON.deal,`สิทธิ 17–45 บาท <span class="cp-save">ลด ${cap.save} บาท</span>`,'แบบที่ 1 · บัตร EMV ที่ลงทะเบียนในเป๋าตัง','ใช้สิทธิ','ใช้สิทธิ 17–45 บาท'):'')
-    +(day?cpn(0,'day',ICON.deal,`สิทธิ 40 บาทตลอดวัน <span class="cp-save">ไปกลับลด ${day.save} บาท</span>`,'แบบที่ 2 · สายสีแดงและม่วง ไปกลับวันเดียวกันจ่ายรวม 40 บาท','ใช้สิทธิ','ใช้สิทธิ 40 บาทตลอดวัน'):'');
+    +(day?cpn(0,'day',ICON.deal,`สิทธิ ${dayMax()} บาทตลอดวัน <span class="cp-save">ไปกลับลด ${day.save} บาท</span>`,`แบบที่ 2 · สายสีแดงและม่วง ไปกลับวันเดียวกันจ่ายรวม ${dayMax()} บาท`,'ใช้สิทธิ',`ใช้สิทธิ ${dayMax()} บาทตลอดวัน`):'');
   else{const o=PREF.cap==='trip'?day:cap, on=PLANS[PREF.cap], other=PREF.cap==='trip'?PLANS.day:PLANS.trip;
     if(o) coupon=cpn(0,'off',ICON.deal,`เลือกสิทธิ ${on.name} ไว้ ใช้กับเส้นทางนี้ไม่ได้`,`สิทธิ ${other.name} ${PREF.cap==='trip'?'ไปกลับ':''}ลดได้ ${o.save} บาท`,'เปลี่ยน',PREF.cap==='trip'?'day':'trip');}
   const selectedBenefit=PREF.cap==='trip'?cap:PREF.cap==='day'?day:null;
-  const benefitSwitch=PREF.cap?`<section class="benefit-switch" aria-label="เปรียบเทียบสิทธิ์ค่าโดยสารร่วม"><div class="benefit-switch-head"><b>ลองเปรียบเทียบสิทธิ</b><small>เลือก 1 แบบ</small></div><div class="benefit-options" role="group" aria-label="เลือกสิทธิ์สำหรับคำนวณราคา"><button class="benefit-option" data-benefit="trip" aria-pressed="${PREF.cap==='trip'}"><span class="benefit-icon" aria-hidden="true">↔</span><span><b>17–45 บาท / เที่ยว</b><small>${cap?`ลด ${cap.save} บาทเที่ยวนี้`:'ใช้เมื่อราคาเกิน 45 บาท'}</small></span></button><button class="benefit-option" data-benefit="day" aria-pressed="${PREF.cap==='day'}"><span class="benefit-icon" aria-hidden="true">◷</span><span><b>40 บาท / วัน</b><small>${day?`ลด ${day.save} บาทไปกลับ`:'สายสีแดง + สีม่วง'}</small></span></button></div><small class="benefit-hint">ชำระจำนวนเต็มก่อน จะโอนส่วนต่างเข้าเป๋าตัง ภายใน 3 วัน</small></section>`:'';
-  if(PREF.cap&&!selectedBenefit&&!coupon)coupon=`<div class="benefit-missing">${PREF.cap==='trip'?'สิทธิ 17–45 บาทใช้เมื่อค่าเดินทางเที่ยวนี้เกิน 45 บาทและช่วยลดราคา':'สิทธิ 40 บาทต่อวันใช้กับการเดินทางบนสายสีแดงและสีม่วง'}</div>`;
+  const benefitSwitch=PREF.cap?`<section class="benefit-switch" aria-label="เปรียบเทียบสิทธิ์ค่าโดยสารร่วม"><div class="benefit-switch-head"><b>ลองเปรียบเทียบสิทธิ</b><small>เลือก 1 แบบ</small></div><div class="benefit-options" role="group" aria-label="เลือกสิทธิ์สำหรับคำนวณราคา"><button class="benefit-option" data-benefit="trip" aria-pressed="${PREF.cap==='trip'}"><span class="benefit-icon" aria-hidden="true">↔</span><span><b>17–45 บาท / เที่ยว</b><small>${cap?`ลด ${cap.save} บาทเที่ยวนี้`:'ใช้เมื่อราคาเกิน 45 บาท'}</small></span></button><button class="benefit-option" data-benefit="day" aria-pressed="${PREF.cap==='day'}"><span class="benefit-icon" aria-hidden="true">◷</span><span><b>${dayMax()} บาท / วัน</b><small>${day?`ลด ${day.save} บาทไปกลับ`:'สายสีแดง + สีม่วง'}</small></span></button></div><small class="benefit-hint">ชำระจำนวนเต็มก่อน จะโอนส่วนต่างเข้าเป๋าตัง ภายใน 3 วัน</small></section>`:'';
+  if(PREF.cap&&!selectedBenefit&&!coupon)coupon=`<div class="benefit-missing">${PREF.cap==='trip'?'สิทธิ 17–45 บาทใช้เมื่อค่าเดินทางเที่ยวนี้เกิน 45 บาทและช่วยลดราคา':`สิทธิ ${dayMax()} บาทต่อวันใช้กับการเดินทางบนสายสีแดงและสีม่วง`}</div>`;
   // who pays, and the cards they pay with, each drawn as a small card; then a way to change them
   const usedIds=missing||walkOnly?[]:[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.card))];   // a 0 baht part is a walk: no card
   const ibtn=notes.length?`<button class="ibtn${warnN?' warn':''}" id="pinfo" aria-haspopup="dialog">${warnN?ICON.warn:ICON.info}${warnN?'อ่านก่อน':'รายละเอียด'}</button>`:'';
@@ -587,7 +588,7 @@ function openAbout(){
     <li>${UI.srtArlNote}</li>
     <li>${UI.brtNote}</li>
     <li>ราคาข้ามระบบคือราคาของแต่ละระบบบวกกัน ไม่ใช่ราคาที่ผู้ให้บริการประกาศ</li>
-    <li>ค่าโดยสารร่วม 17–45 บาท และ 40 บาทตลอดวัน ตามข่าวประกาศมาตรการปี 2570 รายละเอียดอาจเปลี่ยนตามประกาศจริง</li>
+    <li>ค่าโดยสารร่วม 17–45 บาท และ 40 บาทตลอดวัน (นักเรียน นักศึกษา 30 บาท) ตามข่าวประกาศมาตรการปี 2570 รายละเอียดอาจเปลี่ยนตามประกาศจริง</li>
   </ul>
   <h3>เครดิต</h3>
   <ul class="about">
@@ -624,7 +625,7 @@ function openFareAnnouncement(){
     <p class="promo-rabbit-note">Rabbit ทั่วไปไม่ร่วม · ใช้ได้เฉพาะ Rabbit Wallet VISA</p>
   </section>
   <div class="promo-section-head promo-step-title"><b>วิธีลงทะเบียน</b><small>ทำตาม 4 ขั้นตอน</small></div>
-  <ol class="promo-steps"><li><span><b>เปิดเป๋าตัง → G-Wallet</b><small>ยืนยันตัวตน หากแอปขอ</small></span></li><li><span><b>กดแบนเนอร์มาตรการรถไฟฟ้า</b><small>เลือก 17–45 บาท/เที่ยว หรือ 40 บาท/วัน</small></span></li><li><span><b>ผูกบัตร EMV ของตัวเอง</b><small>กรอกข้อมูลบัตรที่ร่วมรายการ แล้วยืนยันเงื่อนไข</small></span></li><li><span><b>รอผลลงทะเบียนสำเร็จ</b><small>เริ่มใช้ 1 ม.ค. 2570 · แตะบัตรใบเดิมเข้า–ออก</small></span></li></ol>
+  <ol class="promo-steps"><li><span><b>เปิดเป๋าตัง → G-Wallet</b><small>ยืนยันตัวตน หากแอปขอ</small></span></li><li><span><b>กดแบนเนอร์มาตรการรถไฟฟ้า</b><small>เลือก 17–45 บาท/เที่ยว หรือ 40 บาท/วัน (นร./นศ. 30)</small></span></li><li><span><b>ผูกบัตร EMV ของตัวเอง</b><small>กรอกข้อมูลบัตรที่ร่วมรายการ แล้วยืนยันเงื่อนไข</small></span></li><li><span><b>รอผลลงทะเบียนสำเร็จ</b><small>เริ่มใช้ 1 ม.ค. 2570 · แตะบัตรใบเดิมเข้า–ออก</small></span></li></ol>
   <p class="promo-refund"><span aria-hidden="true">↩</span> เงินส่วนต่างคืนเข้า G-Wallet ภายใน 3 วัน</p>
   <p class="promo-official"><a href="https://www.xn--17-45-ibr5ca7a6l1hkc.th/terms-conditions-consent" target="_blank" rel="noopener">ดูรายชื่อบัตรและเงื่อนไขทางการ ${ICON.ext}</a></p>
   <div class="mfoot"><button class="btn primary" id="newsdone">เข้าใจแล้ว</button></div>`);
@@ -635,9 +636,9 @@ function openFareAnnouncement(){
 const POSTER_KEY='nextstation-poster';
 function openPoster(){
   openModal('โครงการค่าโดยสารร่วม',`<button class="x" id="poclose" aria-label="ปิด">${ICON.close}</button>
-  <p class="po-pill">ลงทะเบียน 15 ธ.ค. 69 ในเป๋าตัง</p>
+  <p class="po-pill">${today()<'2026-12-15'?'ลงทะเบียน 15 ธ.ค. 69 ในเป๋าตัง':'ลงทะเบียนได้แล้วในเป๋าตัง'}</p>
   <h2 class="po-title">รถไฟฟ้า<b>17–45</b>บาทต่อเที่ยว</h2>
-  <ul class="po-list"><li><b>8 สาย</b> BTS · MRT · สายสีแดง · แอร์พอร์ต เรล ลิงก์</li><li>สายสีแดงและม่วง เลือกแบบ <b>40 บาทตลอดวัน</b> ได้</li><li>ใช้สิทธิ <b>1 ม.ค. – 31 ธ.ค. 2570</b></li></ul>
+  <ul class="po-list"><li><b>8 สาย</b> BTS · MRT · สายสีแดง · แอร์พอร์ต เรล ลิงก์</li><li>สายสีแดงและม่วง เลือกแบบ <b>40 บาทตลอดวัน</b> ได้ (นร./นศ. 30)</li><li>ใช้สิทธิ <b>1 ม.ค. – 31 ธ.ค. 2570</b></li></ul>
   <button class="btn po-go" id="pogo">ดูวิธีลงทะเบียน</button>
   <p class="po-note">แอปนี้ไม่ใช่สื่อทางการ ตรวจสอบประกาศล่าสุดก่อนใช้สิทธิ</p>`);
   mbox.classList.add('poster');

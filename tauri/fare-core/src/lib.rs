@@ -201,6 +201,7 @@ const CAP_FROM: &str = "2027-01-01";
 const CAP_TO: &str = "2027-12-31";
 const CAP: i32 = 45;
 const DAY: i32 = 40;
+const DAY_STUDENT: i32 = 30;
 
 #[derive(Debug, Clone, Serialize)]
 pub struct Part {
@@ -782,8 +783,9 @@ impl Net {
             return None;
         }
         let (parts, gate, _) = self.emv_legs(r, pref, &[])?;
-        let net = gate.min(DAY);
-        let save = 2 * normal_total - DAY;
+        let max = if pref.who == "student" { DAY_STUDENT } else { DAY };
+        let net = gate.min(max);
+        let save = 2 * normal_total - max;
         (save > 0).then(|| (Cap { save, gate, net, refund: gate - net, used: false }, parts, net))
     }
 
@@ -837,6 +839,8 @@ mod tests {
         assert_eq!((free.total, d.net, d.used), (Some(84), 40, false));
         let used = at("day");
         assert_eq!((used.total, used.day.unwrap().used, used.cap.unwrap().used), (Some(40), true, false));
+        let student = net().plan("RN10", "PP01", &Pref { today: "2027-03-01".into(), cap: "day".into(), ..pref("student") }).unwrap().price.unwrap();
+        assert_eq!(student.total, Some(30));
         // a trip that leaves the Red and Purple lines gets no day plan
         assert!(net().plan("RN10", "BL10", &Pref { today: "2027-03-01".into(), cap: "day".into(), ..pref("adult") }).unwrap().price.unwrap().day.is_none());
     }

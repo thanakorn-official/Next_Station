@@ -15,6 +15,7 @@ export const PREFS=[
   {who:'student',cards:{bts_stored:true, bts_single:true, mrt_card:true, mrt_token:false},          today:'2027-03-01',cap:''},      // offered, not used
   {who:'senior', cards:{bts_stored:false,bts_single:false,mrt_card:false,mrt_token:false,emv:true}, today:'2028-01-01',cap:'day'},   // after it ended
   {who:'adult',  cards:{bts_stored:true, bts_single:false,mrt_card:true, mrt_token:false},          today:'2027-12-31',cap:'day'},   // the 40-baht day plan, used
+  {who:'student',cards:{bts_stored:true, bts_single:false,mrt_card:true, mrt_token:false},          today:'2027-06-01',cap:'day'},   // students: 30 a day
 ];
 // the other passengers, for whom a trip between systems may change at other interchanges
 export const WHO=['student','senior','child','single'];
