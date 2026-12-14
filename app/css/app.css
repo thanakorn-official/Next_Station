@@ -200,29 +200,22 @@ button:active{transform:scale(.985)}
 .cp-t{flex:1;min-width:0;display:grid;gap:1px}
 .cp-t b{font:600 15.5px/1.35 var(--display)}
 .cp-t small{font-size:13.5px;line-height:1.35;color:var(--ink-2)}
-.cp-preview{display:block;margin-top:3px;color:var(--warn);font-weight:600}
-.cp-save{color:var(--deal);white-space:nowrap}
 .cp-b{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:999px;background:var(--deal);color:var(--deal-bg);font:600 14.5px/1 var(--text);cursor:pointer}
 .coupon.on .cp-b{background:transparent;color:var(--deal);border:1.5px solid var(--deal)}
 .coupon+.coupon{margin-top:-2px}
-.coupon.off{border-color:var(--rule);background:var(--surface)}
-.coupon.off .cp-i{background:var(--ink-2);color:var(--surface)}
-.coupon.off .cp-b{background:transparent;color:var(--ink);border:1.5px solid var(--ink-2)}
+/* two plans told apart at a glance: a train in orange (per trip), a sun in purple (all day) */
+.coupon.p-day{--deal:#7b2d8c;--deal-bg:#f7ecfa}
+:root[data-theme=dark] .coupon.p-day{--deal:#e2a8f0;--deal-bg:#2f1d38}
+.coupon .cp-i{width:42px;height:42px}
+.coupon .cp-i .i{width:24px;height:24px}
+.cp-save{color:var(--deal);font:700 14.5px/1.4 var(--display)}
+.cp-chips{display:flex;flex-wrap:wrap;gap:5px;margin-top:4px}
+.cp-chips i{padding:1px 8px;border-left:4px solid var(--c);border-radius:6px;background:var(--surface);color:var(--ink);font:600 11.5px/1.6 var(--text);font-style:normal}
+.coupon.off{background:var(--surface)}
+.coupon.off .cp-b{background:transparent;color:var(--deal);border:1.5px solid var(--deal)}
+.cp-note{margin:-2px 4px 10px;font-size:12.5px;line-height:1.45;color:var(--ink-2)}
+.cp-preview{color:var(--warn)}
 .cp-b:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.benefit-switch{margin:-1px 0 10px;padding:9px;border:1px solid var(--rule);border-radius:14px;background:var(--surface)}
-.benefit-switch-head{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
-.benefit-switch-head b{font:600 14.5px/1.4 var(--display)}
-.benefit-switch-head small,.benefit-option small{font-size:12.5px;line-height:1.4;color:var(--ink-2)}
-.benefit-options{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin-top:7px}
-.benefit-option{display:flex;align-items:center;gap:7px;min-width:0;min-height:52px;padding:7px 8px;border:1.5px solid var(--rule);border-radius:11px;background:var(--surface);color:var(--ink);text-align:left;cursor:pointer}
-.benefit-option b,.benefit-option small{display:block}
-.benefit-option b{font:600 13px/1.3 var(--display)}
-.benefit-option[aria-pressed=true]{border:2px solid var(--deal);padding:7.5px 9.5px;background:var(--deal-bg)}
-.benefit-option:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
-.benefit-icon{display:grid;place-items:center;flex:none;width:24px;height:24px;border-radius:50%;background:var(--sunken);font:700 14px/1 var(--display)}
-.benefit-option[aria-pressed=true] .benefit-icon{background:var(--deal);color:var(--deal-bg)}
-.benefit-hint{display:block;margin-top:6px;font-size:11px;line-height:1.35;color:var(--ink-2)}
-.benefit-missing{margin:-1px 0 10px;padding:9px 11px;border-radius:12px;background:var(--sunken);font-size:13.5px;line-height:1.45;color:var(--ink-2)}
 .ip-cap{color:var(--deal)}
 .ip-cap .cp-i{width:26px;height:26px}
 .ip-cap .cp-i .i{width:16px;height:16px}
@@ -494,7 +487,6 @@ button:active{transform:scale(.985)}
 .promo-refund span{font:700 15px/1 var(--display);color:var(--deal)}
 .promo-official{margin:0;font-size:11.5px;line-height:1.35}
 .promo-official a{color:var(--focus)}
-@media(max-width:380px){.benefit-options{grid-template-columns:1fr}}
 
 /* ---------- short phones: keep the map visible while choosing ---------- */
 @media (max-height:700px) and (max-width:899px){
