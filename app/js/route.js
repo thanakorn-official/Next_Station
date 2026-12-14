@@ -19,6 +19,7 @@ const SEQ={
  'BRT':rng('BRT',1,14,true)                                      // BRT: Sathorn .. Ratchaphruek
 };
 SEQ.BLw=['BL01',...rng('BL',33,38,true)];
+root.LINESEQ=SEQ;
 const LINE_OF={'1':'1','2':'2','3':'3','4':'4','5':'5','5b':'5','PP':'PP','BLw':'BL','BLl':'BL','RN':'RN','RW':'RW','ARL':'ARL','BRT':'BRT'};
 // walking interchanges between separate stations (cost = transfer penalty)
 const WALK=[['N17','PK16'],['E15','YL23'],['S7','G1'],['BL10','PP16'],['N8','BL13'],['N9','BL14'],['E4','BL22'],['S2','BL26'],['S12','BL34'],['YL01','BL15'],['PK01','PP11'],

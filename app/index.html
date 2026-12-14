@@ -59,6 +59,7 @@ if((sp||navigator.webdriver)&&!/[?&]splash\b/.test(location.search))document.doc
       <div class="mitems" id="mitems" inert>
         <button class="rbtn" id="install" aria-label="ติดตั้งเป็นแอป" title="ติดตั้งเป็นแอป" hidden></button>
         <button class="rbtn" id="newsbtn" aria-label="ประชาสัมพันธ์" title="ประชาสัมพันธ์"></button>
+        <button class="rbtn" id="stbtn" aria-label="สถานีทั้งหมด" title="สถานีทั้งหมด"></button>
         <button class="rbtn" id="aboutbtn" aria-label="เกี่ยวกับแอปและเครดิต" title="เกี่ยวกับแอป"></button>
         <button class="rbtn" id="prefbtn"></button>
         <label class="theme-toggle" id="themebtn"></label>
@@ -70,12 +71,13 @@ if((sp||navigator.webdriver)&&!/[?&]splash\b/.test(location.search))document.doc
   </div>
 </div>
 
+<div id="alts" role="group" aria-label="เลือกเส้นทาง" hidden></div>
 <div id="ctl"><button id="zi" aria-label="ซูมเข้า"></button><button id="zo" aria-label="ซูมออก"></button><button id="fit"></button></div>
 
 <div id="sheet" role="region" aria-label="ค่าโดยสาร"><button id="fold" aria-controls="sbody"></button><button id="grab" aria-label="ย่อการ์ด" aria-controls="sbody"></button><div id="sbody"><div class="sk-sheet" aria-hidden="true"><i class="sk sk-l"></i><i class="sk sk-m"></i><i class="sk sk-btn"></i></div></div></div>
 
 <div id="search" role="dialog" aria-modal="true" aria-label="ค้นหาสถานี">
-  <div id="sh"><button id="sx" aria-label="ปิด"></button><input id="sq" type="search" enterkeyhint="go" autocomplete="off" aria-describedby="slabel" placeholder="พิมพ์ชื่อสถานี หรือรหัส เช่น สยาม, N8"></div>
+  <div id="sh"><button id="sx" aria-label="ปิด"></button><input id="sq" type="search" enterkeyhint="go" autocomplete="off" aria-describedby="slabel" placeholder="ชื่อ รหัส สี หรือ BTS, MRT"></div>
   <div id="slabel"></div><div id="sl"></div>
 </div>
 

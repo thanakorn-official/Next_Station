@@ -23,6 +23,8 @@ const state = p => p.evaluate(() => { const s = window.__app.state(); return { A
 const text = (p, sel) => p.$eval(sel, e => e.innerText.replace(/\s+/g, ' ').trim()).catch(() => '');
 // phones keep the card down after a station is picked; raise it to read or press what is inside
 const up = async p => { if (await p.$('#sheet.folded:not(.empty)')) { await p.click('#grab'); await p.waitForTimeout(450); } };
+// the shortest way is shown first; these press "cheapest" where a check is about that way's price
+const cheapest = async p => { await p.evaluate(() => [...document.querySelectorAll('#alts button')].find(b => b.innerText.includes('ถูกที่สุด'))?.click()); await p.waitForTimeout(450); };
 const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.clear(); window.__app.pick(a); window.__app.pick(z); }, [a, z]); await p.waitForTimeout(350); await up(p); };
 
 /* ---------- phone, light ---------- */
@@ -48,16 +50,51 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
 
   // fares by passenger and card
   await trip(p, 'N8', 'BL26');
+  ok((await text(p, '.fare-n')) === '47', 'N8 -> BL26 opens on the shortest way, 47', await text(p, '.fare-n'));
+  await cheapest(p); await up(p);
   await p.evaluate(() => window.__app.setPref('adult', { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false })); await p.waitForTimeout(250);
   ok((await text(p, '.fare-n')) === '44', 'N8 -> BL26 adult fare is 44', await text(p, '.fare-n'));
   await p.evaluate(() => window.__app.setPref('senior')); await p.waitForTimeout(250);
   ok((await text(p, '.fare-n')) === '22', 'senior fare is 22', await text(p, '.fare-n'));
   await p.evaluate(() => window.__app.setPref('adult', { mrt_card: false, mrt_token: false })); await p.waitForTimeout(250);
   await p.click('#pinfo'); await p.waitForTimeout(300);
-  ok((await text(p, '.fare-n')) !== '—' && (await p.getAttribute('#pinfo', 'class')).includes('warn') && (await text(p, '#mbox')).includes('เหรียญ MRT'),
+  ok((await text(p, '.fare-n')) !== '—' && (await p.getAttribute('#pinfo', 'class')).includes('warn') && (await text(p, '#mbox')).includes('เหรียญโดยสาร'),
     'no MRT card: the token fare is used, and its info card says so', await text(p, '#mbox'));
   await p.click('#idone2'); await p.waitForTimeout(250);
   await p.evaluate(() => window.__app.setPref('adult', { mrt_card: true })); await p.waitForTimeout(250);
+
+  // a way to pay with no fare for the chosen passenger cannot be pressed
+  await p.evaluate(() => document.querySelector('#prefbtn').click()); await p.waitForTimeout(400);   // the raised card covers the menu here
+  const off = () => p.$$eval('.pay input:disabled', xs => xs.map(x => x.dataset.card).sort().join());
+  ok(await off() === '', 'adult: every way to pay can be chosen', await off());
+  await p.click('input[value=child] + .i'); await p.waitForTimeout(250);
+  ok(await off() === 'bts_stored,emv', 'child: no Rabbit card or bank card', await off());
+  await p.click('.pay.no .nope'); await p.waitForTimeout(350);
+  ok((await text(p, '.pay.asked .why')).includes('ราคาเด็ก'), 'a tap on one that cannot be pressed says why', await text(p, '.pay.asked .why'));
+  await p.click('input[value=student] + .i'); await p.waitForTimeout(250);
+  ok(await off() === 'emv,mrt_token', 'student: no bank card or token', await off());
+  await p.click('input[value=adult] + .i'); await p.click('#pdone'); await p.waitForTimeout(300);
+
+  // the menu's station list, and the time card above the coupon
+  await trip(p, 'YL01', 'PK22');
+  ok(await p.evaluate(() => { const s = document.querySelector('.sum'), d = document.querySelector('.deal'); return !!(s.compareDocumentPosition(d) & 4); }) && /\d+ สถานี/.test(await text(p, '.sum')), 'time and station count sit above the coupon', await text(p, '.sum'));
+  await p.evaluate(() => document.querySelector('#stbtn').click()); await p.waitForTimeout(400);
+  await p.click('.stl summary'); await p.waitForTimeout(250);
+  ok((await p.$$('.stl')).length === 11 && (await text(p, '.stl[open]')).includes('คูคต'), 'the station list names every line and its stations', (await text(p, '.stl[open] summary')));
+  await p.click('#stclose'); await p.waitForTimeout(300);
+
+  // other ways to go: the shortest first, a tap takes another
+  await trip(p, 'E4', 'N8'); await p.click('#grab'); await p.waitForTimeout(600);
+  const tags = await p.$$eval('#alts button', xs => xs.map(x => x.innerText.replace(/\s+/g, ' ')));
+  ok(tags.length > 1 && tags[0].includes('สั้นที่สุด'), 'other ways are offered, the shortest first', JSON.stringify(tags));
+  await p.click('#alts button[data-alt="1"]'); await p.waitForTimeout(600);
+  ok((await p.getAttribute('#alts button[data-alt="1"]', 'aria-pressed')) === 'true' && !!(await p.$('#rsvg .alt')), 'a tap switches to that way; the other is dashed');
+  const at = () => p.$eval('#rsvg .runner circle', c => { const r = c.getBoundingClientRect(); return `${Math.round(r.x)},${Math.round(r.y)}`; });
+  const was = await at(); await p.waitForTimeout(500);
+  ok(was !== await at(), 'a train runs along the chosen way', was);
+  await p.evaluate(() => document.querySelector('.pin.b .pin-x').click()); await p.waitForTimeout(500);
+  ok((await state(p)).B === null && (await state(p)).A === 'E4', 'the x beside a pin name takes that pin off', JSON.stringify(await state(p)));
+  await trip(p, 'N8', 'BL26'); await cheapest(p); await up(p);
 
   // route steps, per-system prices, transfers
   await p.click('#more'); await p.waitForTimeout(250);
@@ -77,7 +114,13 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.click('[data-clr=A]'); await p.click('[data-clr=B]'); await p.waitForTimeout(300);
   ok((await state(p)).A === null && !(await p.isVisible('#sheet')), 'clearing both hides the sheet again');
   await p.click('.row[data-slot=A] .tx'); await p.waitForTimeout(300);
-  ok(await p.isVisible('#sl .rt'), 'recent trips are offered in search');
+  ok(await p.isVisible('#sl .rt') && (await p.$$('#sl .rt')).length <= 2, 'the last trips are offered in search, two at most');
+  const found = async q => { await p.fill('#sq', q); return p.$$eval('#sl .it', xs => xs.map(x => x.dataset.id)); };
+  const red = await found('สีแดง'), mrt = await found('mrt'), silom = await found('สีลม');
+  ok(red.includes('RN06') && red.every(id => /^R[NW]/.test(id)), 'search by colour finds that line', red.join());
+  ok(mrt.includes('BL26') && !mrt.includes('N8') && (await found('bts')).includes('N8'), 'search by operator finds its lines', String(mrt.length));
+  ok(silom.includes('BL26') && silom.length < 5, 'a full station name stays that station', silom.join());
+  await p.fill('#sq', '');
   await p.click('#sl .rt'); await p.waitForTimeout(400);
   ok((await state(p)).A === 'BL10' && (await state(p)).B === 'E1', 'tapping a recent trip loads it');
 
@@ -117,7 +160,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
   await p.goto(srv.url + '?from=N8&to=BL26'); await p.waitForTimeout(700);
   ok(JSON.stringify(await state(p)).includes('"A":"N8","B":"BL26"') && await p.isVisible('.ticket'), 'a link with ?from=N8&to=BL26 opens that trip');
-  ok((await p.textContent('#live')).includes('44 บาท'), 'the fare is announced to screen readers', await p.textContent('#live'));
+  ok((await p.textContent('#live')).includes('47 บาท'), 'the fare is announced to screen readers', await p.textContent('#live'));
   await trip(p, 'E4', 'E6');
   ok(new URL(p.url()).search === '?from=E4&to=E6', 'the address follows the trip, so it can be shared', new URL(p.url()).search);
   await trip(p, 'N8', 'BL13');
@@ -150,7 +193,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
 {
   const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
   const mine = { bts_stored: true, bts_single: false, mrt_card: true, mrt_token: false };
-  const fare = async (a, z, who, cards) => { await p.evaluate(([w, c]) => window.__app.setPref(w, c), [who, cards]); await trip(p, a, z); return text(p, '.fare-n'); };
+  const fare = async (a, z, who, cards) => { await p.evaluate(([w, c]) => window.__app.setPref(w, c), [who, cards]); await trip(p, a, z); await cheapest(p); return text(p, '.fare-n'); };
   const info = async () => { if (!(await p.$('#pinfo'))) return ''; await p.click('#pinfo'); await p.waitForTimeout(250); const s = await text(p, '#mbox'); await p.click('#idone2'); await p.waitForTimeout(250); return s; };
   ok(await fare('RN10', 'RN01', 'adult', mine) === '42', 'SRT Rangsit -> Krung Thep Aphiwat is 42 (fare table)', await text(p, '.fare-n'));
   ok(await fare('A8', 'A1', 'adult', mine) === '45', 'ARL Phaya Thai -> Suvarnabhumi is 45', await text(p, '.fare-n'));

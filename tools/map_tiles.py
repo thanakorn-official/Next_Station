@@ -8,7 +8,8 @@
 CROP maps the PDF onto the 1932 x 1932 map space of app/js/coords.js. It was fitted to the
 115 station codes printed in the PDF (mean error 0.6 px), so station positions line up exactly.
 Dark mode: neutral pixels (paper, text) have their lightness inverted onto night navy, coloured
-pixels (the rail lines) keep their hue and stay bright.
+pixels (the rail lines) keep their hue and stay bright. Station circles and interchange capsules
+are left exactly as in the light map, so each station looks the same in both themes.
 
 Run: python -X utf8 tools/map_tiles.py
 """
@@ -31,7 +32,7 @@ def open_page():
     return pymupdf.open(PDF)[0]
 
 
-def render(page, n, i, j, px, bleed=0):
+def render(page, n, i, j, px, bleed=0, paper=(255, 255, 255)):
     """Tile (i, j) of an n x n grid, px pixels square (+bleed on the right and bottom)."""
     x0, y0, side = CROP
     zoom = px * n / side
@@ -39,12 +40,30 @@ def render(page, n, i, j, px, bleed=0):
     t = side / n
     clip = pymupdf.Rect(x0 + t * i, y0 + t * j, x0 + t * (i + 1) + bleed / zoom, y0 + t * (j + 1) + bleed / zoom)
     pix = page.get_pixmap(matrix=m, clip=clip, alpha=False)
-    out = Image.new('RGB', (px + bleed, px + bleed), (255, 255, 255))   # the map square overhangs the page edge
+    out = Image.new('RGB', (px + bleed, px + bleed), paper)   # the map square overhangs the page edge
     out.paste(Image.frombytes('RGB', (pix.width, pix.height), pix.samples), (pix.x - px * i, pix.y - px * j))
     return out
 
 
 # ---------- dark mode ----------
+def station_mask(page):
+    """A page the size of the map with only the station markers on it, white on black."""
+    doc = pymupdf.open()
+    m = doc.new_page(width=page.rect.width, height=page.rect.height)
+    m.draw_rect(m.rect, color=None, fill=(0, 0, 0))
+    white, grey = (1.0, 1.0, 1.0), (0.74, 0.74, 0.74)
+    for d in page.get_drawings():
+        r, kinds = d['rect'], {i[0] for i in d['items']}
+        col = d.get('color') and tuple(round(v, 2) for v in d['color'])
+        fill = d.get('fill') and tuple(round(v, 2) for v in d['fill'])
+        if d['type'] == 'fs' and fill == white and kinds == {'c'} and r.width < 14 and abs(r.width - r.height) < 0.5:
+            m.draw_circle((r.tl + r.br) / 2, (r.width + d['width']) / 2, color=None, fill=white)        # a station circle
+        elif d['type'] == 's' and col in (white, grey) and d['width'] >= 6 and kinds == {'l'} and r.width < 30 and r.height < 30:
+            for item in d['items']:                                                                     # an interchange capsule
+                m.draw_line(item[1], item[2] + (0.01, 0), color=white, width=d['width'], lineCap=1)
+    return m
+
+
 def _lin(c):
     return np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
 
@@ -76,7 +95,7 @@ def _smooth(e0, e1, x):
 NAVY_LAB = _oklab(np.array(NAVY, dtype=np.float32) / 255.0)
 
 
-def to_dark(img):
+def to_dark(img, keep):
     lab = _oklab(np.asarray(img, dtype=np.float32) / 255.0)
     L, a, b = lab[..., 0], lab[..., 1], lab[..., 2]
     w = _smooth(0.035, 0.11, np.hypot(a, b))          # 0 = paper / ink, 1 = line colour
@@ -85,7 +104,8 @@ def to_dark(img):
     tint = (1 - w) * np.clip(1.0 - (L2 - lbg) / (0.95 - lbg), 0, 1)
     a2 = a * w + (1 - w) * a * 0.6 + tint * NAVY_LAB[1]
     b2 = b * w + (1 - w) * b * 0.6 + tint * NAVY_LAB[2]
-    return Image.fromarray((_rgb(np.stack([L2, a2, b2], -1)) * 255 + 0.5).astype(np.uint8))
+    dark = Image.fromarray((_rgb(np.stack([L2, a2, b2], -1)) * 255 + 0.5).astype(np.uint8))
+    return Image.composite(img, dark, keep.convert('L'))
 
 
 # ---------- output ----------
@@ -96,10 +116,11 @@ def save(img, path, **kw):
 
 def main():
     page = open_page()
+    mask = station_mask(page)
     shutil.rmtree(os.path.join(OUT, 'tiles'), ignore_errors=True)
     base = render(page, 1, 0, 0, BASE)
     save(base, os.path.join(OUT, 'light.webp'), quality=90)
-    save(to_dark(base), os.path.join(OUT, 'dark.webp'), quality=90)
+    save(to_dark(base, render(mask, 1, 0, 0, BASE, paper=(0, 0, 0))), os.path.join(OUT, 'dark.webp'), quality=90)
     levels, count = [], 0
     for z, n in enumerate(LEVELS, 1):
         have = []
@@ -112,7 +133,7 @@ def main():
                 have.append('1')
                 count += 1
                 save(t, os.path.join(OUT, 'tiles', 'light', str(z), f'{j}-{i}.webp'), lossless=True)
-                save(to_dark(t), os.path.join(OUT, 'tiles', 'dark', str(z), f'{j}-{i}.webp'), lossless=True)
+                save(to_dark(t, render(mask, n, i, j, TILE, BLEED, paper=(0, 0, 0))), os.path.join(OUT, 'tiles', 'dark', str(z), f'{j}-{i}.webp'), lossless=True)
         levels.append('{n:%d,have:"%s"}' % (n, ''.join(have)))
         print(f'level {z}: {n}x{n} grid, {have.count("1")} tiles')
     with open(os.path.join(R, 'app', 'js', 'tiles.js'), 'w', encoding='utf8') as f:
