@@ -363,21 +363,15 @@ function renderSheet(fresh){
     `<div class="tk-stop a"><span class="mk a"></span><span class="tk-name">${A.th} ${code(A.id)}</span></div>`+
     `<div class="tk-stop"><span class="mk b"></span><span class="tk-name">${B.th} ${code(B.id)}</span></div></div>`+
     `<div class="tk-fare" aria-label="${price!=null?`ค่าโดยสาร ${price} บาท${capUsed&&was>price?` หลังใช้สิทธิ จากราคาเต็ม ${was} บาท`:''}`:'ยังไม่มีราคา'}">${capUsed&&was>price?`<s class="fare-old">${was}</s>`:''}<div class="fare-n">${price!=null?price:'—'}</div><div class="tk-unit">บาท</div></div></div>`;
-  // Offer each useful plan. Once the user picks one, keep a switcher visible so they can change it on any route.
-  const previewNote=today()<'2027-01-01'?'<span class="cp-preview">ตัวอย่างในแอป · เริ่มจริง 1 ม.ค. 2570</span>':'';
-  const cpn=(on,k,icon,t,small,btn,label)=>`<div class="coupon${on?' on':''}${k==='off'?' off':''}${fresh?' new':''}"><span class="cp-i">${icon}</span><div class="cp-t"><b>${t}</b><small>${small}${previewNote}</small></div><button class="cp-b" data-plan="${k==='off'?label:on?'':k}" aria-pressed="${!!on}"${label&&k!=='off'?` aria-label="${label}"`:''}>${btn}</button></div>`;
-  let coupon='';
-  if(used) coupon=used===cap
-    ?cpn(1,'trip',ICON.check,'คำนวณแบบ 17–45 บาท / เที่ยว',`จ่าย ${cap.gate} บาท · คืน ${cap.refund} บาทใน G-Wallet ภายใน 3 วัน`,'ยกเลิก')
-      +(day&&day.net<price?cpn(0,'off',ICON.deal,`สิทธิ ${dayMax()} บาทตลอดวัน ถูกกว่าสำหรับเส้นทางนี้`,`เที่ยวนี้ ${day.net} บาท ไปกลับวันเดียวกันรวม ${dayMax()} บาท`,'เปลี่ยน','day'):'')
-    :cpn(1,'day',ICON.check,`คำนวณแบบ ${dayMax()} บาท / วัน`,(day.refund?`จ่าย ${day.gate} บาท · คืน ${day.refund} บาทใน G-Wallet`:'')+(day.net>=dayMax()?' · วันนี้แดง/ม่วงไม่จ่ายเพิ่ม':` · วันนี้เหลือ ${dayMax()-day.net} บาท`),'ยกเลิก');
-  else if(!PREF.cap) coupon=(cap?cpn(0,'trip',ICON.deal,`สิทธิ 17–45 บาท <span class="cp-save">ลด ${cap.save} บาท</span>`,'แบบที่ 1 · บัตร EMV ที่ลงทะเบียนในเป๋าตัง','ใช้สิทธิ','ใช้สิทธิ 17–45 บาท'):'')
-    +(day?cpn(0,'day',ICON.deal,`สิทธิ ${dayMax()} บาทตลอดวัน <span class="cp-save">ไปกลับลด ${day.save} บาท</span>`,`แบบที่ 2 · สายสีแดงและม่วง ไปกลับวันเดียวกันจ่ายรวม ${dayMax()} บาท`,'ใช้สิทธิ',`ใช้สิทธิ ${dayMax()} บาทตลอดวัน`):'');
-  else{const o=PREF.cap==='trip'?day:cap, on=PLANS[PREF.cap], other=PREF.cap==='trip'?PLANS.day:PLANS.trip;
-    if(o) coupon=cpn(0,'off',ICON.deal,`เลือกสิทธิ ${on.name} ไว้ ใช้กับเส้นทางนี้ไม่ได้`,`สิทธิ ${other.name} ${PREF.cap==='trip'?'ไปกลับ':''}ลดได้ ${o.save} บาท`,'เปลี่ยน',PREF.cap==='trip'?'day':'trip');}
-  const selectedBenefit=PREF.cap==='trip'?cap:PREF.cap==='day'?day:null;
-  const benefitSwitch=PREF.cap?`<section class="benefit-switch" aria-label="เปรียบเทียบสิทธิ์ค่าโดยสารร่วม"><div class="benefit-switch-head"><b>ลองเปรียบเทียบสิทธิ</b><small>เลือก 1 แบบ</small></div><div class="benefit-options" role="group" aria-label="เลือกสิทธิ์สำหรับคำนวณราคา"><button class="benefit-option" data-benefit="trip" aria-pressed="${PREF.cap==='trip'}"><span class="benefit-icon" aria-hidden="true">↔</span><span><b>17–45 บาท / เที่ยว</b><small>${cap?`ลด ${cap.save} บาทเที่ยวนี้`:'ใช้เมื่อราคาเกิน 45 บาท'}</small></span></button><button class="benefit-option" data-benefit="day" aria-pressed="${PREF.cap==='day'}"><span class="benefit-icon" aria-hidden="true">◷</span><span><b>${dayMax()} บาท / วัน</b><small>${day?`ลด ${day.save} บาทไปกลับ`:'สายสีแดง + สีม่วง'}</small></span></button></div><small class="benefit-hint">ชำระจำนวนเต็มก่อน จะโอนส่วนต่างเข้าเป๋าตัง ภายใน 3 วัน</small></section>`:'';
-  if(PREF.cap&&!selectedBenefit&&!coupon)coupon=`<div class="benefit-missing">${PREF.cap==='trip'?'สิทธิ 17–45 บาทใช้เมื่อค่าเดินทางเที่ยวนี้เกิน 45 บาทและช่วยลดราคา':`สิทธิ ${dayMax()} บาทต่อวันใช้กับการเดินทางบนสายสีแดงและสีม่วง`}</div>`;
+  // Only the plans that save money on this trip are shown, each with its own icon and colour. One plan at a time:
+  // once applied, the other (if it works here too) offers to take its place.
+  const cpn=(k,icon,title,save,small,chips)=>{const on=!!(k==='trip'?cap:day).used, other=!on&&capUsed;
+    return`<div class="coupon p-${k}${on?' on':''}${other?' off':''}${fresh?' new':''}"><span class="cp-i">${icon}</span><div class="cp-t"><b>${title}</b><span class="cp-save">${save}</span><small>${small}</small><span class="cp-chips">${chips}</span></div>`+
+      `<button class="cp-b" data-plan="${on?'':k}" aria-pressed="${on}" aria-label="${on?'ยกเลิกสิทธิ':other?'เปลี่ยนเป็นสิทธิ':'ใช้สิทธิ'} ${PLANS[k].name}">${on?'ยกเลิก':other?'เปลี่ยน':'ใช้สิทธิ'}</button></div>`;};
+  const chip=(t,c)=>`<i style="--c:${c}">${t}</i>`;
+  let coupon=(cap?cpn('trip',ICON.train,'จ่ายสูงสุด 45 บาท',cap.used?`✓ ใช้อยู่ · คืน ${cap.refund} บาท`:`เที่ยวนี้ลด ${cap.save} บาท`,'ต่อ 1 เที่ยว',chip('8 สาย','var(--deal)')):'')+
+    (day?cpn('day',ICON.sun,`${dayMax()} บาทตลอดวัน`,day.used?(day.refund?`✓ ใช้อยู่ · คืน ${day.refund} บาท`:'✓ ใช้อยู่'):`ไปกลับลด ${day.save} บาท`,'นั่งกี่เที่ยวก็ได้ใน 1 วัน',chip('สายแดง','#b51412')+chip('สายม่วง','#8b3a9c')):'');
+  if(coupon)coupon+=`<p class="cp-note">${today()<'2027-01-01'?'<b class="cp-preview">ตัวอย่าง เริ่มจริง 1 ม.ค. 2570</b> · ':''}จ่ายเต็มที่ประตูก่อน แล้วคืนเข้าเป๋าตังใน 3 วัน</p>`;
   // who pays, and the cards they pay with, each drawn as a small card; then a way to change them
   const usedIds=missing||walkOnly?[]:[...new Set(pf.parts.filter(x=>x.price>0).map(x=>x.card))];   // a 0 baht part is a walk: no card
   const ibtn=notes.length?`<button class="ibtn${warnN?' warn':''}" id="pinfo" aria-haspopup="dialog">${warnN?ICON.warn:ICON.info}${warnN?'อ่านก่อน':'รายละเอียด'}</button>`:'';
@@ -398,7 +392,7 @@ function renderSheet(fresh){
     details+=`<details class="how"><summary>${ICON.pinpt}ที่มาของราคา${ICON.chev}</summary><p class="note">${A.op==='BTS'&&r.kind==='direct'?'BTS ไม่มีราคาเด็ก ':''}เส้นทางที่แสดงเป็นการประมาณ บางคู่สถานีผู้ให้บริการอาจคิดราคาจากเส้นทางอื่น ${src.join(' ')}</p></details>`+
       `<a class="tlink" href="table.html?from=${A.id}">${ICON.ext}<span>ดูราคาจาก${A.th}ไปทุกสถานี</span>${ICON.right}</a>`;
     return details;};
-  body.innerHTML=ticket+coupon+benefitSwitch+pay+warn+sum+more+(expanded?detailsHtml():'');
+  body.innerHTML=ticket+coupon+pay+warn+sum+more+(expanded?detailsHtml():'');
   body.querySelectorAll('.cp-b').forEach(b=>b.onclick=()=>{PREF.cap=b.dataset.plan;savePref();render();});
   body.querySelectorAll('.benefit-option').forEach(b=>b.onclick=()=>{PREF.cap=b.dataset.benefit;savePref();render();});
   if(!expanded)warmLater(detailsHtml);

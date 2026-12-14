@@ -179,7 +179,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   const ctx = await b.newContext({ ...phone, colorScheme: 'light' }), p = await ctx.newPage(), errs = [];
   p.on('pageerror', e => errs.push(e.message));
   await p.goto(srv.url + '?from=E4&to=A1&today=2026-12-31'); await p.waitForTimeout(600);
-  ok((await p.$$('.coupon')).length > 0 && (await text(p, '.cp-preview')).includes('เริ่มจริง 1 ม.ค. 2570') && (await text(p, '.fare-n')) === '52', 'before 1 Jan 2027 the upcoming fare is shown as a preview');
+  ok((await p.$$('.coupon')).length > 0 && (await text(p, '.cp-preview')).includes('เริ่มจริง 1 ม.ค. 2570') && (await p.$$('.coupon')).length === 1 && (await text(p, '.fare-n')) === '52', 'before 1 Jan 2027 the upcoming fare is shown as a preview');
   await p.goto(srv.url + '?from=E4&to=A1&today=2027-01-10'); await p.waitForTimeout(600);
   ok((await text(p, '.coupon')).includes('ลด 7 บาท') && !(await p.$('.cp-preview')) && (await text(p, '.fare-n')) === '52', 'in 2027 the trip offers the common fare without preview label', await text(p, '.coupon'));
   await p.click('.cp-b[data-plan=trip]'); await p.waitForTimeout(300);
@@ -192,7 +192,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.goto(srv.url + '?from=RN10&to=PP01&today=2027-01-10'); await p.waitForTimeout(600);
   ok((await text(p, '.coupon.off')).includes('40 บาทตลอดวัน') && (await text(p, '.fare-n')) === '45', 'with plan 1 chosen, a Red/Purple trip points to plan 2', await text(p, '.coupon'));
   await p.click('.coupon.off .cp-b'); await p.waitForTimeout(300);
-  ok((await text(p, '.fare-n')) === '40' && (await text(p, '.coupon.on')).includes('40 บาท / วัน') && (await text(p, '.fare-old')) === '84', 'switching to plan 2: 40 baht for the day, 84 struck through', await text(p, '.coupon'));
+  ok((await text(p, '.fare-n')) === '40' && (await text(p, '.coupon.on')).includes('40 บาทตลอดวัน') && (await text(p, '.fare-old')) === '84', 'switching to plan 2: 40 baht for the day, 84 struck through', await text(p, '.coupon'));
   await p.click('.coupon.on .cp-b'); await p.waitForTimeout(300);
   ok((await p.$$('.coupon')).length === 2 && (await text(p, '.fare-n')) === '84', 'cancelling offers both plans again');
   await p.goto(srv.url + '?from=E4&to=A1&today=2027-01-10'); await p.waitForTimeout(600);
