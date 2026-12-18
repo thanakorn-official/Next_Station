@@ -715,17 +715,21 @@ function openFareAnnouncement(){
   const chip=(k,th,en,off)=>`<span class="pl${off?' off':''}"><i style="background:${off?'':PAL[k].ring}"></i><small>${L2(th,en)}</small></span>`;
   const tile=(kind,brand,sub,th,en,note,ok=true,col='',warn=false)=>`<div class="pc${ok?'':' no'}"><em class="tk">${ok?ICON.check:ICON.close}</em>${art(kind,brand,sub,col)}<b>${L2(th,en)}</b>${note?`<small${warn?' class="warn"':''}>${note}</small>`:''}</div>`;
   const step=(n,icon,th,en)=>`<li><span class="ps-i">${icon}<i>${n}</i></span><b>${L2(th,en)}</b></li>`;
+  const WHYT=()=>({adult:L2('15 ปีขึ้นไป ลงทะเบียนเองด้วยบัตรของตัวเอง','Aged 15 or over, register yourself with your own card'),
+    student:L2('ราคานักเรียน/นักศึกษาใช้เมื่อใช้บัตร Mangmoom EMV หรือ MRT EMV สำหรับนักเรียน/นักศึกษา','The student fare applies with a student Mangmoom EMV or MRT EMV card'),
+    senior:L2('อายุ 60 ปีขึ้นไป สัญชาติไทย ได้ราคาผู้สูงอายุ (ทหารผ่านศึกนอกประจำการก็ได้)','Aged 60 or over, Thai nationals, get the senior fare (so do retired veterans)'),
+    child:L2('7–15 ปี ลงทะเบียนผ่านผู้ปกครอง · ไม่เกิน 7 ปี เดินทางฟรีที่สถานี','Ages 7–15 register through a guardian · up to 7 travel free at the station')})[gw];
   const WEN={adult:'adult',student:'student',senior:'senior',child:'child'};
   const body=()=>{
     const stu=gw==='student', typ=WHO.find(w=>w[0]===gw), mm=(MANGMOOM[gw]||MANGMOOM.adult)[0], rb=(RABBIT[gw]||RABBIT.adult)[0];
-    const mrtNote=L2(`MRT ราคา${typ[2]}`,`MRT at the ${WEN[gw]} fare`), bankNote=gw==='adult'?'':L2('คิดราคาผู้ใหญ่','Charged the adult fare');
+    const mrtNote=gw==='child'?'':L2(`MRT ราคา${typ[2]}`,`MRT at the ${WEN[gw]} fare`), bankNote=gw==='student'?L2('ไม่ได้ราคานักเรียน','No student fare'):'';
     return`<div class="pp">
     <section class="pp-plan"><div class="pp-top"><span class="pp-n">1</span><div><b class="pp-price">17–45</b><small>${L2('บาท / เที่ยว','baht / trip')}</small></div><span class="pp-cnt"><b>8</b>${L2('สาย','lines')}</span></div>
       <div class="pl-row">${chip('1','เขียว','Green')}${chip('3','ทอง','Gold')}${chip('BL','น้ำเงิน','Blue')}${chip('PP','ม่วง','Purple')}${chip('4','เหลือง','Yellow')}${chip('5','ชมพู','Pink')}${chip('RN','แดง','Red')}${chip('ARL','แอร์พอร์ต','Airport')}</div>
-      <div class="pp-out">${chip('','BRT','BRT',true)}<span>${ICON.close}${L2('ไม่รวม','not included')}</span></div></section>
+      <p class="pp-note">${ICON.check}<span>${L2('ค่าโดยสารต่อเที่ยวไม่เกิน 45 บาท','No more than 45 baht per trip')}</span></p><div class="pp-out">${chip('','BRT','BRT',true)}<span>${ICON.close}${L2('ไม่รวม','not included')}</span></div></section>
     <section class="pp-plan"><div class="pp-top"><span class="pp-n">2</span><div class="pp-two"><div class="pp-sel"><b class="pp-price">${stu?30:40}</b><small>${L2('บาท / วัน','baht / day')}</small></div><div class="pp-alt"><b>${stu?40:30}</b><small>${stu?L2('ทั่วไป','others'):L2('นร./นศ.','students')}</small></div></div><span class="pp-cnt"><b>2</b>${L2('สาย','lines')}</span></div>
       <div class="pl-row">${chip('RN','แดง','Red')}${chip('PP','ม่วง','Purple')}</div>
-      <p class="pp-note">${ICON.check}<span>${L2('นั่งกี่เที่ยวก็ได้ในวันเดียวกัน เฉพาะ 2 สายนี้','Ride as often as you like in one day, on these 2 lines only')}</span></p></section>
+      <p class="pp-note">${ICON.check}<span>${L2('นั่งกี่เที่ยวก็ได้ในวันเดียวกัน เฉพาะ 2 สายนี้','Ride as often as you like in one day, on these 2 lines only')}</span></p><p class="pp-note">${ICON.info}<span>${L2('1–31 ธ.ค. 2569 ใช้หลักเดิมตามมติ ครม. 25 พ.ย. 2568','1–31 Dec 2026 follows the earlier cabinet resolution of 25 Nov 2025')}</span></p></section>
   </div>
   <section class="promo-cards"><div class="promo-section-head"><b>${L2('บัตรที่ใช้ได้','Cards that work')}</b><small>${L2('ได้ทั้ง 2 แบบ · ลงทะเบียน 1 ใบ','Both plans · register 1 card')}</small></div>
     <h4 class="pg">${L2('บัตร EMV ของผู้ให้บริการ','Operator EMV cards')}</h4>
@@ -738,21 +742,38 @@ function openFareAnnouncement(){
   </section>`;};
   const who=WHO.map(([k,,,])=>{const[icon,n]=WHOART[k];return`<button type="button" class="gw-o${gw===k?' on':''}" role="radio" aria-checked="${gw===k}" data-who="${k}">${ICON[icon]}<span>${L2(n.replace(' ','/'),{adult:'Adult',student:'Student',senior:'Senior',child:'Child'}[k])}</span></button>`;}).join('');
   openModal('ประชาสัมพันธ์: วิธีใช้ค่าโดยสารร่วม',`<div class="mh promo-dialog-head"><h2>วิธีใช้ค่าโดยสารร่วม</h2><button class="x" id="newsclose" aria-label="ปิด">${ICON.close}</button></div>
-  <div class="promo-intro"><span class="promo-calendar" aria-hidden="true">${ICON.deal}</span><div><b>เริ่มสิทธิ 1 ม.ค. 2570</b><small>ลงทะเบียนในเป๋าตังตั้งแต่ 15 ธ.ค. · เลือก 1 สิทธิ</small></div></div>
+  <ol class="tl" aria-label="${L2('ลำดับเวลา','Timeline')}">
+    <li><i>${ICON.card}</i><b>${L2('15 ธ.ค. 69','15 Dec 2026')}</b><small>${L2('ลงทะเบียนในเป๋าตัง 06:00–21:00 ทุกวัน','Register in Paotang, 06:00–21:00 daily')}</small></li>
+    <li><i>${ICON.train}</i><b>${L2('1 ม.ค. 70','1 Jan 2027')}</b><small>${L2('เริ่มใช้สิทธิ 05:00 · เดินทางก่อนวันนี้ไม่คิดเงินคืน','Rights start 05:00 · earlier trips get no refund')}</small></li>
+    <li><i>${ICON.check}</i><b>${L2('31 ธ.ค. 70','31 Dec 2027')}</b><small>${L2('สิ้นสุดมาตรการ 24:00','Scheme ends 24:00')}</small></li></ol>
+  <section class="elig"><div class="promo-section-head"><b>${L2('ใครเข้าร่วมได้','Who can join')}</b><small>${L2('สัญชาติไทยและมีบัตรประชาชน','Thai nationals with an ID card')}</small></div>
+    <div class="eg"><div class="et">${ICON.person}<b>${L2('15 ปีขึ้นไป','15 and over')}</b><small>${L2('ลงทะเบียนเอง ใช้บัตรของตัวเอง','Register yourself, use your own card')}</small></div>
+      <div class="et">${ICON.child}<b>${L2('7–15 ปี','Ages 7–15')}</b><small>${L2('ลงทะเบียนผ่านผู้ปกครอง ใช้บัตรผู้ปกครองได้','Register through a guardian, who may lend a card')}</small></div>
+      <div class="et free">${ICON.check}<b>${L2('ไม่เกิน 7 ปี / คนพิการ','Up to 7 / disabled')}</b><small>${L2('เดินทางฟรี ขอสิทธิที่หน้าสถานี ไม่ต้องลงทะเบียน','Travel free; ask at the station, no registration')}</small></div></div></section>
   <div class="promo-section-head"><b>${L2('ผู้โดยสาร','Passenger')}</b><small>${L2('กดเพื่อดูสีบัตรและราคา','Tap to see card colours and prices')}</small></div>
   <div class="gw" id="gw" role="radiogroup" aria-label="${L2('ประเภทผู้โดยสาร','Passenger type')}">${who}</div>
+  <p class="gw-d" id="gwd">${WHYT()}</p>
   <div class="promo-section-head"><b>${L2('เลือก 1 แบบ','Choose 1 plan')}</b><small>${L2('ยืนยันแล้วเปลี่ยนสิทธิหรือบัตรได้รวม 1 ครั้ง','After you confirm, you can change the plan or the card once in total')}</small></div>
   <div id="gbody">${body()}</div>
   <div class="promo-section-head promo-step-title"><b>${L2('วิธีลงทะเบียน','How to register')}</b><small>${L2('ทำตาม 4 ขั้นตอน','Follow 4 steps')}</small></div>
-  <ol class="ps">${step(1,ICON.card,'เปิดเป๋าตัง','Open Paotang')}${step(2,ICON.deal,'เลือกสิทธิ','Pick a plan')}${step(3,ICON.plus,'ผูกบัตร EMV','Link an EMV card')}${step(4,ICON.check,'รอผล แล้วแตะบัตร','Wait, then tap')}</ol>
-  <p class="promo-refund"><span aria-hidden="true">↩</span> เงินส่วนต่างคืนเข้า G-Wallet ภายใน 3 วัน</p>
+  <ol class="ps">${step(1,ICON.idcard,'ยืนยันตัวตน G-Wallet','Verify G-Wallet')}${step(2,ICON.deal,'เลือก 1 สิทธิ','Pick 1 plan')}${step(3,ICON.plus,'ผูกบัตร EMV 1 ใบ','Link 1 EMV card')}${step(4,ICON.check,'รอผล แล้วแตะบัตร','Wait, then tap')}</ol>
+  <p class="promo-limit">${L2('ยืนยันตัวตนผ่านธนาคารกรุงไทย (สาขาหรือ ATM) ยกเว้นผู้ที่เคยยืนยันกับโครงการรัฐอื่นแล้ว','Verify through Krungthai (branch or ATM), unless you already did for another state scheme')}</p>
+  <div class="promo-section-head promo-step-title"><b>${L2('กติกาตอนเดินทาง','Rules on the trip')}</b><small>${L2('เพื่อให้ได้สิทธิ','To keep your discount')}</small></div>
+  <div class="rg">
+    <div class="rt2">${ICON.clock}<b>${L2('3 ชั่วโมง','3 hours')}</b><small>${L2('เดินทางต่อ 1 เที่ยวไม่เกิน 180 นาที รวมเวลาเปลี่ยนสาย','One journey up to 180 minutes, transfers included')}</small></div>
+    <div class="rt2">${ICON.swap}<b>${L2('30 นาที','30 min')}</b><small>${L2('เปลี่ยนสายภายใน 30 นาที ที่สถานีเปลี่ยนสายที่กำหนด','Change lines within 30 minutes, at the set interchange stations')}</small></div>
+    <div class="rt2">${ICON.card}<b>${L2('แตะบัตรใบเดิม','Same card')}</b><small>${L2('แตะเข้าและออกด้วยบัตรที่ลงทะเบียน ถ้าไม่ครบคิดค่าสูงสุดของสายนั้น','Tap in and out with the registered card; if not, the line’s maximum is charged')}</small></div>
+    <div class="rt2 bad">${ICON.close}<b>${L2('ห้าม','Do not')}</b><small>${L2('แตะเข้าออกสถานีเดียวกัน หรือเดินทางย้อนกลับช่วงที่ใช้ไปแล้ว','tap in and out at the same station, or travel back over a stretch already used')}</small></div>
+    <div class="rt2">${ICON.refund}<b>${L2('คืนใน 3 วัน','Refund in 3 days')}</b><small>${L2('ส่วนต่างโอนเข้า G-Wallet ภายใน 3 วันนับจากวันเดินทาง','The difference goes to G-Wallet within 3 days of the trip')}</small></div>
+    <div class="rt2">${ICON.history}<b>${L2('เปลี่ยนได้ 1 ครั้ง','1 change')}</b><small>${L2('เปลี่ยนสิทธิหรือบัตร รวมกันได้ 1 ครั้งตลอดมาตรการ','Changing the plan or the card, 1 time in total')}</small></div>
+  </div>
   <p class="promo-official"><a href="https://www.xn--17-45-ibr5ca7a6l1hkc.th/terms-conditions-consent" target="_blank" rel="noopener">ดูรายชื่อบัตรและเงื่อนไขทางการ ${ICON.ext}</a></p>
   `);
   mbox.classList.add('news');   // a card in the middle of the screen: closed with its x or a tap outside, no button
   $('#newsclose').onclick=closeModal;
   $('#gw').onclick=e=>{const b=e.target.closest('[data-who]');if(!b||b.dataset.who===gw)return;gw=b.dataset.who;
     $('#gw').querySelectorAll('.gw-o').forEach(x=>{const on=x.dataset.who===gw;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on));});
-    $('#gbody').innerHTML=body();};
+    $('#gbody').innerHTML=body();$('#gwd').textContent=WHYT();};
 }
 // the common fare poster, shown once on the first visit; closing it shrinks it into the menu button, where the
 // same news stays (the red dot)

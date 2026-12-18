@@ -327,7 +327,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok(g.ok === 6 && g.no === 1 && g.steps === 4, 'the cards that work and the one that does not are pictured; four steps', JSON.stringify(g));
   const look = () => p.evaluate(() => ({ day: document.querySelector('.pp-sel b').textContent, mm: getComputedStyle(document.querySelector('.promo-card-art.mangmoom')).backgroundImage, rb: getComputedStyle(document.querySelector('.promo-card-art.rabbit')).backgroundImage, bank: document.querySelector('.pg + .pcg + .pg + .pcg .pc > small').textContent }));
   const before = await look(); await p.evaluate(() => document.querySelector('[data-who=student]').click()); await p.waitForTimeout(250); const after = await look();
-  ok(before.day === '40' && after.day === '30' && before.mm !== after.mm && before.rb !== after.rb && after.bank.includes('ผู้ใหญ่'), 'choosing a passenger type changes the card colours and the prices', JSON.stringify([before.day, after.day, after.bank]));
+  ok(before.day === '40' && after.day === '30' && before.mm !== after.mm && before.rb !== after.rb && after.bank.includes('นักเรียน'), 'choosing a passenger type changes the card colours and the prices', JSON.stringify([before.day, after.day, after.bank]));
   ok(errs.length === 0, 'no console errors in the common fare guide', errs.join(' | '));
   await ctx.close();
 }
