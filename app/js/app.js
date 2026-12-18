@@ -542,7 +542,7 @@ function fill(q){
   D.stations.forEach(st=>{if(q&&!(norm(st.th).includes(q)||norm(st.en).includes(q)||norm(st.id).includes(q)||(byLine&&st.lines.some(l=>lineHit(l,q)))))return;(by[st.lines[0]]=by[st.lines[0]]||[]).push(st);});
   const rec=!q?recentHtml(2):'';   // the last two trips
   const list=Object.keys(LN).filter(k=>by[k]).map(k=>`<div class="grp"><i style="background:${PAL[k].ring}"></i>${LN[k][0]}</div>`+
-    by[k].map(st=>`<div class="it" data-id="${st.id}" role="button" tabindex="0">${code(st.id)}<div class="nm"><div class="th">${sn(st)}</div>${LANG.alt(st)!==sn(st)?`<div class="en"${LANG.get()==='en'?'':' lang="en"'}>${LANG.alt(st)}</div>`:''}</div></div>`).join('')).join('');
+    by[k].map(st=>`<div class="it" data-id="${st.id}" role="button" tabindex="0">${code(st.id)}<div class="nm"><div class="th">${sn(st)}</div>${LANG.alt(st)!==sn(st)?`<div class="en" lang="${LANG.get()==='en'?'th':'en'}">${LANG.alt(st)}</div>`:''}</div></div>`).join('')).join('');
   const typed=UI.esc($('#sq').value);
   $('#sl').innerHTML=(rec?`<div class="grp hist" role="img" aria-label="เส้นทางล่าสุด" title="เส้นทางล่าสุด">${ICON.history}</div>${rec}`:'')+(list||`<div class="empty">ไม่พบสถานีที่ชื่อ “${typed}” ลองพิมพ์ชื่อสั้นลง หรือพิมพ์รหัส เช่น N8</div>`);
   wireRecent($('#sl'),()=>closeSearch(false));
@@ -667,7 +667,7 @@ function openStations(){
     $('#stsum').innerHTML=q?(n?`พบ <b>${n}</b> สถานีใน <b>${out.length}</b> สาย`:'ไม่พบ ลองพิมพ์ชื่อสั้นลง รหัส เช่น N8 หรือสี เช่น แดง'):`<b>${lines.length}</b> สาย · <b>${total}</b> รหัสสถานีที่เปิดให้บริการ แตะสายเพื่อดูชื่อ`;
     const card=([l,ids,shown])=>{const I=LINFO[l], c=shown.length;
       return`<details class="stl" style="--c:${PAL[l].ring}"${q?' open':''}><summary><i aria-hidden="true"></i><span>${L2(I.t[0],I.t[1])}${I.s?`<small>${L2(I.s[0],I.s[1])}</small>`:''}<span class="hrs">${ICON.clock}${HOURS[l].s}</span></span><b>${q&&c<ids.length?`${c}/${ids.length}`:ids.length} ${L2('สถานี','stations')}</b>${ICON.chev}</summary>
-        ${HOURS[l].d.length?`<ul class="hd">${HOURS[l].d.map(h=>`<li>${h}</li>`).join('')}</ul>`:''}<ol>${shown.map(id=>`<li>${code(id)}<span>${sn(ST[id])}${LANG.alt(ST[id])!==sn(ST[id])?`<small>${LANG.alt(ST[id])}</small>`:''}</span></li>`).join('')}</ol></details>`;};
+        ${HOURS[l].d.length?`<ul class="hd">${HOURS[l].d.map(h=>`<li>${h}</li>`).join('')}</ul>`:''}<ol>${shown.map(id=>`<li>${code(id)}<span>${sn(ST[id])}${LANG.alt(ST[id])!==sn(ST[id])?`<small lang="${LANG.get()==='en'?'th':'en'}">${LANG.alt(ST[id])}</small>`:''}</span></li>`).join('')}</ol></details>`;};
     $('#stlist').innerHTML=LGROUPS.map(([g,h,ks])=>{const rows=out.filter(([l])=>ks.includes(l)).sort((x,y)=>ks.indexOf(x[0])-ks.indexOf(y[0]));
       return rows.length?`<h3 class="lgrp">${L2(h[0],h[1])}</h3>`+rows.map(card).join(''):'';}).join('');
   };
