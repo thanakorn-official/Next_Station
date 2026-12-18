@@ -21,6 +21,8 @@ const ICON={
   globe:svg('<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>'),
   speaker:svg('<path d="M3.5 10v4a1 1 0 0 0 1 1H7l9.5 4.5v-15L7 9H4.5a1 1 0 0 0-1 1z"/><path d="M7.5 15.2 8.7 20h2.6l-.9-4"/><path d="M19.5 9.5v5"/>'),
   deal:svg('<path d="M3 9V6.5A1.5 1.5 0 0 1 4.5 5h15A1.5 1.5 0 0 1 21 6.5V9a3 3 0 0 0 0 6v2.5a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 17.5V15a3 3 0 0 0 0-6z"/><path d="M9.5 15l5-6"/><circle cx="9.5" cy="9.5" r=".8"/><circle cx="14.5" cy="14.5" r=".8"/>'),
+  idcard:svg('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><circle cx="8.5" cy="11" r="2"/><path d="M5.5 16c.6-1.6 1.7-2.3 3-2.3s2.4.7 3 2.3M14 10h4.5M14 13.5h3"/>'),
+  refund:svg('<path d="M4 12a8 8 0 1 0 2.6-5.9"/><path d="M4 4v4.5h4.5"/><path d="M12 8v4.5l2.5 1.5"/>'),
   clock:svg('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
   stops:svg('<path d="M7.2 12h2.6M14.2 12h2.6"/><circle cx="5" cy="12" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="19" cy="12" r="2.2"/>'),
   change:svg('<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>'),
