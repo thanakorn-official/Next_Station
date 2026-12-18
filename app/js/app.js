@@ -638,12 +638,13 @@ const LINFO={   // t: the official name (the title), s: the colour name (sub tex
 const LGROUPS=[['BTS',['BTS — รถไฟฟ้าบีทีเอส','BTS — BTS Skytrain'],['1','2','3']],['MRT',['MRT — รถไฟฟ้ามหานคร','MRT — Mass Rapid Transit'],['BL','PP','4','5']],
   ['SRT',['SRT — รถไฟชานเมืองสายสีแดง','SRT — Red Line commuter rail'],['RN','RW']],['OTH',['ระบบขนส่งอื่น ๆ','Other systems'],['ARL','BRT']]];
 // opening and closing times, only as the operators' own pages state them (read 18 Dec 2026); where a page gives none, the card says so
-const BTSH=['สถานีเปิด 05:00 · ปิด 01:00','ขบวนสุดท้ายจากสยาม 00:02 ไปได้ทุกสถานี','ขบวนสุดท้ายจากสยาม 00:15 ไปถึงสถานีปลายทาง'];
-const NOHRS=['ยังไม่พบเวลาเปิด–ปิดบนเว็บไซต์ทางการ'];
-const STNH=['สถานีเปิด 05:00 · ปิด 01:00'];
-const HOURS={'1':BTSH,'2':BTSH,'3':NOHRS,'4':STNH,'5':STNH,'BL':NOHRS,'PP':NOHRS,
-  'RN':['ขบวนแรกราว 05:00','ขบวนสุดท้ายราว 23:45','อ่านจากตารางเดินรถ ไม่ใช่เวลาที่ประกาศ'],'RW':['ขบวนแรกราว 05:00','ขบวนสุดท้ายราว 23:40','อ่านจากตารางเดินรถ ไม่ใช่เวลาที่ประกาศ'],'ARL':NOHRS,
-  'BRT':['รถออกจากต้นทางทุกวัน 06:00 – 23:40','ความถี่ต่างกันระหว่างวันธรรมดากับวันหยุด']};
+const OPEN0='เปิด 05:00 · ปิด 01:00';
+const BTSH={s:OPEN0,d:['ขบวนสุดท้ายจากสยาม 00:02 ไปได้ทุกสถานี','ขบวนสุดท้ายจากสยาม 00:15 ไปถึงสถานีปลายทาง']};
+const NOHRS={s:'ยังไม่มีเวลาเปิด–ปิด',d:['ยังไม่พบเวลาเปิด–ปิดบนเว็บไซต์ทางการ']};
+const STNH={s:OPEN0,d:[]};
+const REDH=last=>({s:`ราว 05:00 – ${last}`,d:['ขบวนแรกราว 05:00',`ขบวนสุดท้ายราว ${last}`,'อ่านจากตารางเดินรถ ไม่ใช่เวลาที่ประกาศ']});
+const HOURS={'1':BTSH,'2':BTSH,'3':NOHRS,'4':STNH,'5':STNH,'BL':NOHRS,'PP':NOHRS,'RN':REDH('23:45'),'RW':REDH('23:40'),'ARL':NOHRS,
+  'BRT':{s:'06:00 – 23:40',d:['รถออกจากต้นทางทุกวัน 06:00 – 23:40','ความถี่ต่างกันระหว่างวันธรรมดากับวันหยุด']}};
 function openStations(){
   const lines=[['1',['1']],['2',['2']],['3',['3']],['BL',['BLl','BLw']],['PP',['PP']],['4',['4']],['5',['5','5b']],['RN',['RN']],['RW',['RW']],['ARL',['ARL']],['BRT',['BRT']]]
     .map(([l,keys])=>[l,[...new Set(keys.flatMap(k=>window.LINESEQ[k]))].filter(id=>ST[id])]);
@@ -661,8 +662,8 @@ function openStations(){
     const n=new Set(out.flatMap(([,,shown])=>shown)).size;
     $('#stsum').innerHTML=q?(n?`พบ <b>${n}</b> สถานีใน <b>${out.length}</b> สาย`:'ไม่พบ ลองพิมพ์ชื่อสั้นลง รหัส เช่น N8 หรือสี เช่น แดง'):`<b>${lines.length}</b> สาย · <b>${total}</b> รหัสสถานีที่เปิดให้บริการ แตะสายเพื่อดูชื่อ`;
     const card=([l,ids,shown])=>{const I=LINFO[l], c=shown.length;
-      return`<details class="stl" style="--c:${PAL[l].ring}"${q?' open':''}><summary><i aria-hidden="true"></i><span>${L2(I.t[0],I.t[1])}${I.s?`<small>${L2(I.s[0],I.s[1])}</small>`:''}<span class="hrs">${HOURS[l].map(h=>`<span>${h}</span>`).join('')}</span></span><b>${q&&c<ids.length?`${c}/${ids.length}`:ids.length} ${L2('สถานี','stations')}</b>${ICON.chev}</summary>
-        <ol>${shown.map(id=>`<li>${code(id)}<span>${sn(ST[id])}${LANG.alt(ST[id])!==sn(ST[id])?`<small>${LANG.alt(ST[id])}</small>`:''}</span></li>`).join('')}</ol></details>`;};
+      return`<details class="stl" style="--c:${PAL[l].ring}"${q?' open':''}><summary><i aria-hidden="true"></i><span>${L2(I.t[0],I.t[1])}${I.s?`<small>${L2(I.s[0],I.s[1])}</small>`:''}<span class="hrs">${ICON.clock}${HOURS[l].s}</span></span><b>${q&&c<ids.length?`${c}/${ids.length}`:ids.length} ${L2('สถานี','stations')}</b>${ICON.chev}</summary>
+        ${HOURS[l].d.length?`<ul class="hd">${HOURS[l].d.map(h=>`<li>${h}</li>`).join('')}</ul>`:''}<ol>${shown.map(id=>`<li>${code(id)}<span>${sn(ST[id])}${LANG.alt(ST[id])!==sn(ST[id])?`<small>${LANG.alt(ST[id])}</small>`:''}</span></li>`).join('')}</ol></details>`;};
     $('#stlist').innerHTML=LGROUPS.map(([g,h,ks])=>{const rows=out.filter(([l])=>ks.includes(l)).sort((x,y)=>ks.indexOf(x[0])-ks.indexOf(y[0]));
       return rows.length?`<h3 class="lgrp">${L2(h[0],h[1])}</h3>`+rows.map(card).join(''):'';}).join('');
   };
