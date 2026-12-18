@@ -719,9 +719,9 @@ function openFareAnnouncement(){
   <div class="promo-section-head"><b>${L2('เลือก 1 แบบ','Choose 1 plan')}</b><small>${L2('ยืนยันแล้วเปลี่ยนสิทธิหรือบัตรได้รวม 1 ครั้ง','After you confirm, you can change the plan or the card once in total')}</small></div>
   <div class="pp">
     <section class="pp-plan"><div class="pp-top"><span class="pp-n">1</span><div><b class="pp-price">17–45</b><small>${L2('บาท / เที่ยว','baht / trip')}</small></div><span class="pp-cnt"><b>8</b>${L2('สาย','lines')}</span></div>
-      <div class="pl-row">${chip('1','เขียว','Green')}${chip('3','ทอง','Gold')}${chip('BL','น้ำเงิน','Blue')}${chip('PP','ม่วง','Purple')}${chip('4','เหลือง','Yellow')}${chip('5','ชมพู','Pink')}${chip('RN','แดง','Red')}${chip('ARL','แอร์พอร์ต','Airport')}${chip('','BRT','BRT',true)}</div>
-      <p class="pp-note">${ICON.close}<span>${L2('ไม่รวม BRT','BRT not included')}</span></p></section>
-    <section class="pp-plan"><div class="pp-top"><span class="pp-n">2</span><div><b class="pp-price">40</b><small>${L2('บาท / วัน · นร./นศ. 30','baht / day · students 30')}</small></div><span class="pp-cnt"><b>2</b>${L2('สาย','lines')}</span></div>
+      <div class="pl-row">${chip('1','เขียว','Green')}${chip('3','ทอง','Gold')}${chip('BL','น้ำเงิน','Blue')}${chip('PP','ม่วง','Purple')}${chip('4','เหลือง','Yellow')}${chip('5','ชมพู','Pink')}${chip('RN','แดง','Red')}${chip('ARL','แอร์พอร์ต','Airport')}</div>
+      <div class="pp-out">${chip('','BRT','BRT',true)}<span>${ICON.close}${L2('ไม่รวม','not included')}</span></div></section>
+    <section class="pp-plan"><div class="pp-top"><span class="pp-n">2</span><div class="pp-two"><div><b class="pp-price">40</b><small>${L2('บาท / วัน','baht / day')}</small></div><div class="pp-stu"><b class="pp-price">30</b><small>${L2('นร./นศ.','students')}</small></div></div><span class="pp-cnt"><b>2</b>${L2('สาย','lines')}</span></div>
       <div class="pl-row">${chip('RN','แดง','Red')}${chip('PP','ม่วง','Purple')}</div>
       <p class="pp-note">${ICON.check}<span>${L2('นั่งกี่เที่ยวก็ได้ในวันเดียวกัน เฉพาะ 2 สายนี้','Ride as often as you like in one day, on these 2 lines only')}</span></p></section>
   </div>
