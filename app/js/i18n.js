@@ -105,6 +105,12 @@ const DICT=[
 ['สงวนลิขสิทธิ์ (','All rights reserved ('],['สงวนลิขสิทธิ์','All rights reserved'],['ห้ามคัดลอก แก้ไข หรือเผยแพร่ซ้ำโดยไม่ได้รับอนุญาต ส่วนที่เป็นของผู้อื่นตามรายการเครดิตเป็นไปตามลิขสิทธิ์ของเจ้าของแต่ละราย','Do not copy, modify or republish without permission. Parts that belong to others, as listed in the credits, remain under their owners’ copyright.'],['เครดิต','Credits'],
 ['ที่ซื้อได้ที่สถานี','that can be bought at the station'],['ต้องใช้','needs'],['เปลี่ยนภาษา','Change language'],
 ['แบบเดิมตั้งแต่','The original option since'],
+['สถานีเปิด 05:00 · ปิด 01:00 · ขบวนสุดท้ายออกจากสยาม 00:02 (ไปได้ทุกสถานี) และ 00:15 (ไปถึงสถานีปลายทาง)','Stations open 05:00 · close 01:00 · last trains leave Siam at 00:02 (to any station) and 00:15 (to the end of the line)'],['สถานีเปิด 05:00 · ปิด 01:00','Stations open 05:00 · close 01:00'],
+['ยังไม่พบเวลาเปิด–ปิดบนเว็บไซต์ทางการของสายนี้','Opening and closing times are not stated on this line’s official website'],
+['ตารางเดินรถจากกรุงเทพอภิวัฒน์ ขบวนแรกราว 05:00 ขบวนสุดท้ายราว 23:45 (อ่านจากตาราง ไม่ใช่เวลาที่ประกาศ)','Timetable from Krung Thep Aphiwat: first train about 05:00, last about 23:45 (read from the timetable, not a stated time)'],
+['ตารางเดินรถจากกรุงเทพอภิวัฒน์ ขบวนแรกราว 05:00 ขบวนสุดท้ายราว 23:40 (อ่านจากตาราง ไม่ใช่เวลาที่ประกาศ)','Timetable from Krung Thep Aphiwat: first train about 05:00, last about 23:40 (read from the timetable, not a stated time)'],
+['รถออกจากต้นทางทุกวัน 06:00 – 23:40 ความถี่ต่างกันระหว่างวันธรรมดากับวันหยุด','Buses leave the terminals daily 06:00 – 23:40; frequency differs between weekdays and holidays'],
+['เวลาเปิด–ปิดจากเว็บไซต์ผู้ให้บริการ ณ 18 ธ.ค. 2569 ตรวจประกาศล่าสุดก่อนเดินทาง','Opening and closing times are from the operators’ websites as of 18 Dec 2026. Check the latest announcement before you travel.'],
 // the fare table page
 ['กรองปลายทาง เช่น สยาม,','Filter destinations, e.g. Siam,'],['กรองปลายทาง','Filter destinations'],['คือราคาบัตร','is the price of the card'],['จากสถานีที่เลือกไปทุกสถานี','from the chosen station to every station'],['จากสถานี','From station'],['จาก','from'],['ตั๋วเที่ยวเดียว / เหรียญ','Single-journey ticket / token'],
 ['ตารางค่าโดยสารรถไฟฟ้าทุกสถานี','Rail fare table for every station'],['ตารางค่าโดยสาร','Fare table'],['ตาราง','Table'],['ทุกสาย','All lines'],['ทุก','All'],['ที่แอปบวกจากราคาของแต่ละสายเอง เพราะเว็บ','that the app adds up from each line’s own price, because the website'],

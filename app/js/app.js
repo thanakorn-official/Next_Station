@@ -621,13 +621,19 @@ function openInfo(notes,pf,price){
 // the menu's station list: every line, how many stations it has, and what each is called
 // how the station list names a line: the colour first, the operator only as the small text under it
 const LINETITLE={'1':'สายสีเขียว (สุขุมวิท)','2':'สายสีเขียวเข้ม (สีลม)','3':'สายสีทอง','4':'สายสีเหลือง','5':'สายสีชมพู','BL':'สายสีน้ำเงิน','PP':'สายสีม่วง','RN':'สายสีแดงเข้ม','RW':'สายสีแดงอ่อน','ARL':'แอร์พอร์ต เรล ลิงก์','BRT':'สาทร–ราชพฤกษ์'};
+// opening and closing times, only as the operators' own pages state them (read 18 Dec 2026); where a page gives none, the card says so
+const BTSH='สถานีเปิด 05:00 · ปิด 01:00 · ขบวนสุดท้ายออกจากสยาม 00:02 (ไปได้ทุกสถานี) และ 00:15 (ไปถึงสถานีปลายทาง)';
+const NOHRS='ยังไม่พบเวลาเปิด–ปิดบนเว็บไซต์ทางการของสายนี้';
+const HOURS={'1':BTSH,'2':BTSH,'3':NOHRS,'4':'สถานีเปิด 05:00 · ปิด 01:00','5':'สถานีเปิด 05:00 · ปิด 01:00','BL':NOHRS,'PP':NOHRS,
+  'RN':'ตารางเดินรถจากกรุงเทพอภิวัฒน์ ขบวนแรกราว 05:00 ขบวนสุดท้ายราว 23:45 (อ่านจากตาราง ไม่ใช่เวลาที่ประกาศ)','RW':'ตารางเดินรถจากกรุงเทพอภิวัฒน์ ขบวนแรกราว 05:00 ขบวนสุดท้ายราว 23:40 (อ่านจากตาราง ไม่ใช่เวลาที่ประกาศ)','ARL':NOHRS,
+  'BRT':'รถออกจากต้นทางทุกวัน 06:00 – 23:40 ความถี่ต่างกันระหว่างวันธรรมดากับวันหยุด'};
 function openStations(){
   const lines=[['1',['1']],['2',['2']],['3',['3']],['BL',['BLl','BLw']],['PP',['PP']],['4',['4']],['5',['5','5b']],['RN',['RN']],['RW',['RW']],['ARL',['ARL']],['BRT',['BRT']]]
     .map(([l,keys])=>[l,[...new Set(keys.flatMap(k=>window.LINESEQ[k]))].filter(id=>ST[id])]);
   const total=new Set(lines.flatMap(([,ids])=>ids)).size;
   openModal('สถานีทั้งหมด',`<div class="mh"><h2>สถานีทั้งหมด</h2><button class="x" id="stclose" aria-label="ปิด">${ICON.close}</button></div>
   <input id="stq" class="stq" type="search" autocomplete="off" enterkeyhint="search" aria-label="ค้นหาในรายการสถานี" placeholder="ค้นหาชื่อ รหัส สี หรือสาย">
-  <p class="msub" id="stsum"></p><div id="stlist"></div>`);
+  <p class="msub" id="stsum"></p><div id="stlist"></div><p class="msub hrs-note">เวลาเปิด–ปิดจากเว็บไซต์ผู้ให้บริการ ณ 18 ธ.ค. 2569 ตรวจประกาศล่าสุดก่อนเดินทาง</p>`);
   const draw=()=>{
     const q=norm($('#stq').value);
     const out=lines.map(([l,ids])=>{
@@ -637,7 +643,7 @@ function openStations(){
     }).filter(([,,shown])=>shown.length);
     const n=new Set(out.flatMap(([,,shown])=>shown)).size;
     $('#stsum').innerHTML=q?(n?`พบ <b>${n}</b> สถานีใน <b>${out.length}</b> สาย`:'ไม่พบ ลองพิมพ์ชื่อสั้นลง รหัส เช่น N8 หรือสี เช่น แดง'):`<b>${lines.length}</b> สาย · <b>${total}</b> รหัสสถานีที่เปิดให้บริการ แตะสายเพื่อดูชื่อ`;
-    $('#stlist').innerHTML=out.map(([l,ids,shown])=>`<details class="stl" style="--c:${PAL[l].ring}"${q?' open':''}><summary><i aria-hidden="true"></i><span>${LINETITLE[l]}<small>${LN[l][3]} · ${LN[l][1]}</small></span><b>${q&&shown.length<ids.length?`${shown.length}/${ids.length}`:ids.length} สถานี</b>${ICON.chev}</summary><ol>${shown.map(id=>`<li>${code(id)}<span>${sn(ST[id])}${ST[id].en?`<small>${ST[id].en}</small>`:''}</span></li>`).join('')}</ol></details>`).join('');
+    $('#stlist').innerHTML=out.map(([l,ids,shown])=>`<details class="stl" style="--c:${PAL[l].ring}"${q?' open':''}><summary><i aria-hidden="true"></i><span>${LINETITLE[l]}<small>${LN[l][3]} · ${LN[l][1]}</small></span><b>${q&&shown.length<ids.length?`${shown.length}/${ids.length}`:ids.length} สถานี</b>${ICON.chev}</summary><p class="hrs">${ICON.clock}<span>${HOURS[l]}</span></p><ol>${shown.map(id=>`<li>${code(id)}<span>${sn(ST[id])}${LANG.alt(ST[id])!==sn(ST[id])?`<small>${LANG.alt(ST[id])}</small>`:''}</span></li>`).join('')}</ol></details>`).join('');
   };
   $('#stq').oninput=draw; draw();
   $('#stclose').onclick=closeModal;
@@ -648,7 +654,6 @@ function openAbout(){
   openModal('เกี่ยวกับแอป',`<div class="mh"><h2>เกี่ยวกับแอป</h2><button class="x" id="aclose" aria-label="ปิด">${ICON.close}</button></div>
   <p class="msub">Next Station แผนที่ค่าโดยสารรถไฟฟ้ากรุงเทพฯ แตะสถานีต้นทางและปลายทาง แล้วดูราคาตามบัตรที่คุณมี</p>
   <div class="inote warn">${ICON.warn}<div><b>ไม่ใช่แอปทางการ</b><p>แอปนี้ไม่ใช่แอปของผู้ให้บริการรายใด ราคาที่แสดงใช้เพื่อวางแผนเท่านั้น ราคาจริงให้ยึดตามที่สถานีและประกาศของผู้ให้บริการ</p></div></div>
-  <button class="btn st-open" id="stopen">${ICON.train}<span><b>สถานีทั้งหมด</b><small>ชื่อและจำนวนสถานีของทุกสาย</small></span>${ICON.right}</button>
   <h3>ที่มาของข้อมูล</h3>
   <ul class="about">
     <li>${sourceNote(D)}</li>
@@ -667,7 +672,7 @@ function openAbout(){
   <h3>ผู้จัดทำ</h3>
   <p class="about-by">จัดทำโดย ${ext('https://github.com/thanakorn-official','thanakorn-official')}<br>© 2026 thanakorn-official สงวนลิขสิทธิ์ (All rights reserved) ห้ามคัดลอก แก้ไข หรือเผยแพร่ซ้ำโดยไม่ได้รับอนุญาต ส่วนที่เป็นของผู้อื่นตามรายการเครดิตเป็นไปตามลิขสิทธิ์ของเจ้าของแต่ละราย</p>
   <div class="mfoot"><button class="btn primary" id="adone">ปิด</button></div>`);
-  $('#aclose').onclick=closeModal; $('#adone').onclick=closeModal; $('#stopen').onclick=openStations;
+  $('#aclose').onclick=closeModal; $('#adone').onclick=closeModal;
 }
 const ANNOUNCEMENT_KEY='nextstation-read-announcement',ANNOUNCEMENT_VERSION='common-fare-2027-v3';
 function updateAnnouncementDot(){
@@ -779,6 +784,7 @@ theme.on(()=>mbox.querySelectorAll('.use i').forEach(i=>i.style.setProperty('--c
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
 $('#prefbtn').onclick=openPref;
 $('#aboutbtn').innerHTML=ICON.info; $('#aboutbtn').onclick=()=>{setMenu(false);openAbout();};
+$('#stbtn').innerHTML=ICON.train; $('#stbtn').onclick=()=>{setMenu(false);openStations();};
 updateAnnouncementDot();$('#newsbtn').onclick=openFareAnnouncement;
 setTimeout(offerPoster,400);
 /* the menu (cards, theme): opens beside its button; a tap elsewhere or Escape closes it */

@@ -35,6 +35,9 @@ button:active{transform:scale(.985)}
 .stl summary b{font:600 14px/1.3 var(--display);white-space:nowrap}
 .stl summary .i{flex:none;width:18px;height:18px;transition:transform .2s}
 .stl[open] summary .i{transform:rotate(180deg)}
+.stl .hrs{display:flex;gap:8px;align-items:flex-start;margin:0;padding:9px 12px;border-top:1px solid var(--rule);font:400 13px/1.5 var(--text);color:var(--ink-2)}
+.stl .hrs .i{flex:none;width:16px;height:16px;margin-top:2px}
+.hrs-note{margin-top:12px}
 .stl ol{margin:0;padding:4px 12px 10px;list-style:none;border-top:1px solid var(--rule)}
 .stl li{display:flex;align-items:center;gap:10px;padding:6px 0;font-size:15px;line-height:1.35}
 .stl li .code{flex:none;min-width:52px;text-align:center}
