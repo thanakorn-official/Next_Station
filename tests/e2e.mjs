@@ -7,7 +7,7 @@ const srv = await startServer();
 const b = await chromium.launch();
 // a returning visitor: the first-visit poster is tested on its own
 const rawContext = b.newContext.bind(b);
-b.newContext = async o => { const c = await rawContext(o); await c.addInitScript(() => localStorage.setItem('nextstation-poster', 'common-fare-2027-v3')); return c; };
+b.newContext = async o => { const c = await rawContext(o); await c.addInitScript(() => { localStorage.setItem('nextstation-poster', 'common-fare-2027-v3'); if (!sessionStorage.getItem('seeded')) { sessionStorage.setItem('seeded', '1'); localStorage.setItem('nextstation-lang', 'th'); } }); return c; };
 b.newPage = async o => (await b.newContext(o)).newPage();
 let fails = 0;
 const ok = (cond, what, extra = '') => { if (!cond) fails++; console.log(cond ? 'PASS' : 'FAIL', what, extra); };
@@ -31,7 +31,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
 {
   const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
   ok(!(await p.isVisible('#sheet')), 'start: no sheet on a phone until a station is picked');
-  ok((await p.$eval('html', e => e.dataset.theme)) === 'light' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/light.webp', 'light theme follows the phone');
+  ok((await p.$eval('html', e => e.dataset.theme)) === 'light' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/light-th.webp', 'light theme follows the phone');
 
   // tap a station on the map (once the splash is gone, or it takes the tap)
   await p.waitForSelector('#splash', { state: 'detached', timeout: 10000 });
@@ -139,12 +139,12 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.evaluate(() => { const c = window.COORDS.CEN; window.__app.zoomTo(c[0] * 1932, c[1] * 1932, 2.2); }); await p.waitForTimeout(400);
   await p.waitForFunction(() => { const xs = [...document.querySelectorAll('#tiles img')]; return xs.length > 0 && xs.every(x => x.complete); }, null, { timeout: 10000 }).catch(() => {});
   const tiles = await p.$$eval('#tiles img', xs => xs.map(x => [x.getAttribute('src'), x.complete && x.naturalWidth]));
-  ok(tiles.length > 0 && tiles.every(t => t[1] === 514) && tiles.some(t => t[0].includes('/light/2/')), 'zooming in loads sharp level-2 tiles', `${tiles.length} tiles`);
+  ok(tiles.length > 0 && tiles.every(t => t[1] === 514) && tiles.some(t => t[0].includes('/light-th/2/')), 'zooming in loads sharp level-2 tiles', `${tiles.length} tiles`);
 
   // dark mode
   await p.click('[data-clr=A]'); await p.click('#menubtn'); await p.waitForTimeout(400); await p.click('#setbtn'); await p.waitForTimeout(400); await p.click('#themebtn'); await p.waitForTimeout(1200);
-  ok((await p.$eval('html', e => e.dataset.theme)) === 'dark' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/dark.webp', 'theme button switches to the dark map');
-  ok((await p.$$eval('#tiles img', xs => xs.every(x => x.getAttribute('src').includes('/dark/')))), 'tiles switch to dark too');
+  ok((await p.$eval('html', e => e.dataset.theme)) === 'dark' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/dark-th.webp', 'theme button switches to the dark map');
+  ok((await p.$$eval('#tiles img', xs => xs.every(x => x.getAttribute('src').includes('/dark-th/')))), 'tiles switch to dark too');
   ok((await p.evaluate(() => localStorage.getItem('theme'))) === 'dark', 'the choice is remembered');
 
   // search closes with Escape
@@ -289,10 +289,10 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
 /* ---------- the map picture fails to load, then loads on retry ---------- */
 {
   const ctx = await b.newContext({ ...phone, colorScheme: 'light' }), p = await ctx.newPage();
-  await ctx.route('**/map/light.webp', r => r.abort());
+  await ctx.route('**/map/light-th.webp', r => r.abort());
   await p.goto(srv.url); await p.waitForTimeout(800);
   ok(await p.isVisible('#mapretry') && (await text(p, '#mapmsg')).includes('โหลดแผนที่ไม่ได้'), 'a failed map says so and offers a retry', await text(p, '#mapmsg'));
-  await ctx.unroute('**/map/light.webp'); await p.click('#mapretry'); await p.waitForTimeout(900);
+  await ctx.unroute('**/map/light-th.webp'); await p.click('#mapretry'); await p.waitForTimeout(900);
   ok(!(await p.isVisible('#mapmsg')) && await p.$eval('#base', i => i.naturalWidth > 0), 'retry loads the map');
   await ctx.close();
 }
@@ -312,6 +312,31 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok(await p.evaluate(() => document.activeElement.id === 'prefbtn'), 'closing the dialog returns focus to its button');
   await p.evaluate(() => window.__app.setPref('adult'));
   ok(errs.length === 0, 'no console errors with the keyboard', errs.join(' | '));
+  await ctx.close();
+}
+
+/* ---------- language: Thai / English ---------- */
+{
+  const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light', locale: 'en-US' });
+  await p.evaluate(() => localStorage.removeItem('nextstation-lang')); await p.reload(); await p.waitForSelector('#splash', { state: 'detached' });
+  ok((await p.evaluate(() => LANG.get())) === 'en' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/light-en.webp', 'an English phone starts in English, with the English map');
+  ok((await p.$eval('#bar', e => e.textContent)).includes('Tap a station on the map'), 'the page text is English');
+  await p.evaluate(() => { document.querySelector('#menubtn').click(); document.querySelector('#setbtn').click(); }); await p.waitForTimeout(500);
+  ok((await p.getAttribute('#langbtn', 'data-label')) === 'Language · English', 'the language button shows the current language');
+  await p.evaluate(() => document.querySelector('#langbtn').click()); await p.waitForTimeout(700);
+  ok((await p.evaluate(() => LANG.get())) === 'th' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/light-th.webp' && (await p.$eval('#bar', e => e.textContent)).includes('แตะสถานีบนแผนที่'), 'switching gives Thai text and the Thai map');
+  ok((await p.evaluate(() => localStorage.getItem('nextstation-lang'))) === 'th', 'the choice is remembered');
+  await p.goto(p.url().split('?')[0] + '?from=CEN&to=BL34'); await p.waitForSelector('#splash', { state: 'detached' }); await p.waitForTimeout(1200);
+  ok((await p.$eval('#bar', e => e.textContent)).includes('สยาม'), 'Thai station names in Thai');
+  await p.evaluate(() => { document.querySelector('#menubtn').click(); document.querySelector('#setbtn').click(); }); await p.waitForTimeout(500);
+  await p.evaluate(() => document.querySelector('#langbtn').click()); await p.waitForTimeout(900);
+  const bar = await p.$eval('#bar', e => e.textContent);
+  ok(bar.includes('Siam') && bar.includes('Bang Wa') && !/[\u0E00-\u0E7F]/.test(bar), 'a trip bar shows English station names after the switch', bar);
+  const left = await p.evaluate(() => { const o = []; const w = document.createTreeWalker(document.querySelector('#sheet'), 4); for (let n = w.nextNode(); n; n = w.nextNode()) if (/[\u0E00-\u0E7F]/.test(n.nodeValue)) o.push(n.nodeValue.trim()); return o; });
+  ok(left.length === 0, 'the fare sheet has no Thai text left in English', left.join(' | '));
+  const tiles = await p.evaluate(async () => { await window.__app.zoomTo(900, 900, 3); await new Promise(r => setTimeout(r, 1200)); return [...document.querySelectorAll('#tiles img')].map(i => i.getAttribute('src')); });
+  ok(tiles.length > 0 && tiles.every(t => t.includes('light-en/')), 'zoomed tiles are the English ones', tiles.slice(0, 2).join(' '));
+  ok(errs.length === 0, 'no console errors switching language', errs.join(' | '));
   await ctx.close();
 }
 

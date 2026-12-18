@@ -1,6 +1,6 @@
 // The fare table: choose an origin, see the fare to every other station. Prices come from core.js, like the map.
 // Loaded after data.js, coords.js, route.js, core.js and ui.js.
-const {$,ICON,linePalette,theme,codeBadge,esc,norm,sourceNote}=UI;
+const {$,ICON,linePalette,theme,codeBadge,esc,norm,sourceNote}=UI, sn=LANG.nm;
 const D=window.DATA, LN=D.lines, CO=window.COORDS, ST={};
 D.stations.forEach(s=>ST[s.id]=s);
 const CORE=createCore(D,CO);
@@ -19,13 +19,13 @@ seg.onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;type=b.dataset
 
 /* ---------- origin picker: an accessible combobox ---------- */
 const oq=$('#oq'), ol=$('#olist'); let act=-1;
-const label=s=>`${s.th} (${s.id})`;
+const label=s=>`${sn(s)} (${s.id})`;
 function listFill(q){
   q=norm(q); const by={};
   D.stations.forEach(s=>{if(match(s,q))(by[s.lines[0]]=by[s.lines[0]]||[]).push(s);});
   act=-1; oq.removeAttribute('aria-activedescendant');
   ol.innerHTML=Object.keys(LN).filter(k=>by[k]).map(k=>`<div role="group" aria-label="${LN[k][0]}"><div class="grp" aria-hidden="true"><i style="background:${PAL[k].ring}"></i>${LN[k][0]}</div>`+
-    by[k].map(s=>`<div role="option" class="os" id="o-${s.id}" data-id="${s.id}" aria-selected="false">${code(s.id)}<span><span class="th">${s.th}</span>${s.en?` <span class="en" lang="en">${s.en}</span>`:''}</span></div>`).join('')+'</div>').join('')
+    by[k].map(s=>`<div role="option" class="os" id="o-${s.id}" data-id="${s.id}" aria-selected="false">${code(s.id)}<span><span class="th">${sn(s)}</span>${LANG.alt(s)!==sn(s)?` <span class="${LANG.get()==='en'?'th':'en'}"${LANG.get()==='en'?'':' lang="en"'}>${LANG.alt(s)}</span>`:''}</span></div>`).join('')+'</div>').join('')
     ||`<p class="empty">ไม่พบสถานีที่ชื่อ “${esc(oq.value)}” ลองพิมพ์ชื่อสั้นลง หรือพิมพ์รหัส เช่น N8</p>`;
 }
 const openList=()=>{ol.hidden=false;oq.setAttribute('aria-expanded','true');};
@@ -65,15 +65,15 @@ function renderTable(){
   const val=r=>r.total&&r.total[type]!=null?r.total[type]:null, mins=r=>r.total&&r.total.mins!=null?r.total.mins:1e9;
   rows.sort((x,y)=>(val(x[1])??1e9)-(val(y[1])??1e9)||mins(x[1])-mins(y[1]));
   const T=TYPES.find(t=>t[0]===type);
-  cnt.textContent=rows.length?`ราคา${T[2]}จาก${origin.th} ไป ${rows.length} สถานี เรียงจากถูกไปแพง`:'';
+  cnt.textContent=rows.length?`ราคา${T[2]}จาก${sn(origin)} ไป ${rows.length} สถานี เรียงจากถูกไปแพง`:'';
   if(!rows.length){out.innerHTML=`<p class="empty">ไม่พบปลายทางที่ตรงกับ “${esc($('#tf').value)}”</p>`;return;}
-  out.innerHTML=`<table><caption class="sr">ค่าโดยสาร${T[2]}จาก${origin.th}</caption><thead><tr><th scope="col">ปลายทาง</th><th scope="col">บาท</th><th scope="col">นาที</th></tr></thead><tbody>`+
+  out.innerHTML=`<table><caption class="sr">ค่าโดยสาร${T[2]}จาก${sn(origin)}</caption><thead><tr><th scope="col">ปลายทาง</th><th scope="col">บาท</th><th scope="col">นาที</th></tr></thead><tbody>`+
     rows.map(([s,r])=>{
       const v=val(r), walk=(r.kind==='cross'&&r.legs.every(l=>l.from===l.to))   // joined by a walkway, e.g. Mo Chit <-> Chatuchak Park
         ||(r.kind==='direct'&&r.total.adult===0&&r.total.stops===0);           // or a walk the BTS fare calls free
       const n=r.kind==='cross'?new Set(r.legs.filter(l=>l.from!==l.to).map(l=>l.op)).size:1;   // systems actually ridden
       const tag=n>1?`<span class="tag">รวม ${n} ระบบ</span>`:r.total&&r.total.est&&!walk?'<span class="tag">ราคาคำนวณ</span>':'';
-      const dest=`<th scope="row"><span class="dest">${code(s.id)}<a href="index.html?from=${origin.id}&amp;to=${s.id}">${s.th}</a>${tag}</span></th>`;
+      const dest=`<th scope="row"><span class="dest">${code(s.id)}<a href="index.html?from=${origin.id}&amp;to=${s.id}">${sn(s)}</a>${tag}</span></th>`;
       if(r.kind==='missing')return`<tr>${dest}<td class="na" colspan="2">ยังไม่มีข้อมูล</td></tr>`;
       if(walk)return`<tr>${dest}<td class="na" colspan="2">เดินถึงกัน</td></tr>`;
       return`<tr>${dest}${v==null?'<td class="na">ไม่มี</td>':`<td>${v}</td>`}<td class="min">${r.total.mins??'—'}</td></tr>`;
