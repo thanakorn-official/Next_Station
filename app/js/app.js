@@ -710,29 +710,39 @@ function openFareAnnouncement(){
   setMenu(false);
   try{localStorage.setItem(ANNOUNCEMENT_KEY,ANNOUNCEMENT_VERSION);}catch(e){}
   updateAnnouncementDot();
-  const art=(kind,brand,sub)=>`<span class="promo-card-art ${kind}" aria-hidden="true"><i></i><b>${brand}</b><small>${sub}</small></span>`;
+  let gw=PREF.who;   // the passenger type chosen in this card (it does not change the user's own settings)
+  const art=(kind,brand,sub,col)=>`<span class="promo-card-art ${kind}"${col?` style="--cc:${col}"`:''} aria-hidden="true"><i></i><b>${brand}</b><small>${sub}</small></span>`;
   const chip=(k,th,en,off)=>`<span class="pl${off?' off':''}"><i style="background:${off?'':PAL[k].ring}"></i><small>${L2(th,en)}</small></span>`;
-  const tile=(kind,brand,sub,th,en,note,ok=true)=>`<div class="pc${ok?'':' no'}"><em class="tk">${ok?ICON.check:ICON.close}</em>${art(kind,brand,sub)}<b>${L2(th,en)}</b>${note?`<small>${note}</small>`:''}</div>`;
+  const tile=(kind,brand,sub,th,en,note,ok=true,col='',warn=false)=>`<div class="pc${ok?'':' no'}"><em class="tk">${ok?ICON.check:ICON.close}</em>${art(kind,brand,sub,col)}<b>${L2(th,en)}</b>${note?`<small${warn?' class="warn"':''}>${note}</small>`:''}</div>`;
   const step=(n,icon,th,en)=>`<li><span class="ps-i">${icon}<i>${n}</i></span><b>${L2(th,en)}</b></li>`;
-  openModal('ประชาสัมพันธ์: วิธีใช้ค่าโดยสารร่วม',`<div class="mh promo-dialog-head"><h2>วิธีใช้ค่าโดยสารร่วม</h2><button class="x" id="newsclose" aria-label="ปิด">${ICON.close}</button></div>
-  <div class="promo-intro"><span class="promo-calendar" aria-hidden="true">${ICON.deal}</span><div><b>เริ่มสิทธิ 1 ม.ค. 2570</b><small>ลงทะเบียนในเป๋าตังตั้งแต่ 15 ธ.ค. · เลือก 1 สิทธิ</small></div></div>
-  <div class="promo-section-head"><b>${L2('เลือก 1 แบบ','Choose 1 plan')}</b><small>${L2('ยืนยันแล้วเปลี่ยนสิทธิหรือบัตรได้รวม 1 ครั้ง','After you confirm, you can change the plan or the card once in total')}</small></div>
-  <div class="pp">
+  const WEN={adult:'adult',student:'student',senior:'senior',child:'child'};
+  const body=()=>{
+    const stu=gw==='student', typ=WHO.find(w=>w[0]===gw), mm=(MANGMOOM[gw]||MANGMOOM.adult)[0], rb=(RABBIT[gw]||RABBIT.adult)[0];
+    const mrtNote=L2(`MRT ราคา${typ[2]}`,`MRT at the ${WEN[gw]} fare`), bankNote=gw==='adult'?'':L2('คิดราคาผู้ใหญ่','Charged the adult fare');
+    return`<div class="pp">
     <section class="pp-plan"><div class="pp-top"><span class="pp-n">1</span><div><b class="pp-price">17–45</b><small>${L2('บาท / เที่ยว','baht / trip')}</small></div><span class="pp-cnt"><b>8</b>${L2('สาย','lines')}</span></div>
       <div class="pl-row">${chip('1','เขียว','Green')}${chip('3','ทอง','Gold')}${chip('BL','น้ำเงิน','Blue')}${chip('PP','ม่วง','Purple')}${chip('4','เหลือง','Yellow')}${chip('5','ชมพู','Pink')}${chip('RN','แดง','Red')}${chip('ARL','แอร์พอร์ต','Airport')}</div>
       <div class="pp-out">${chip('','BRT','BRT',true)}<span>${ICON.close}${L2('ไม่รวม','not included')}</span></div></section>
-    <section class="pp-plan"><div class="pp-top"><span class="pp-n">2</span><div class="pp-two"><div><b class="pp-price">40</b><small>${L2('บาท / วัน','baht / day')}</small></div><div class="pp-stu"><b class="pp-price">30</b><small>${L2('นร./นศ.','students')}</small></div></div><span class="pp-cnt"><b>2</b>${L2('สาย','lines')}</span></div>
+    <section class="pp-plan"><div class="pp-top"><span class="pp-n">2</span><div class="pp-two"><div class="pp-sel"><b class="pp-price">${stu?30:40}</b><small>${L2('บาท / วัน','baht / day')}</small></div><div class="pp-alt"><b>${stu?40:30}</b><small>${stu?L2('ทั่วไป','others'):L2('นร./นศ.','students')}</small></div></div><span class="pp-cnt"><b>2</b>${L2('สาย','lines')}</span></div>
       <div class="pl-row">${chip('RN','แดง','Red')}${chip('PP','ม่วง','Purple')}</div>
       <p class="pp-note">${ICON.check}<span>${L2('นั่งกี่เที่ยวก็ได้ในวันเดียวกัน เฉพาะ 2 สายนี้','Ride as often as you like in one day, on these 2 lines only')}</span></p></section>
   </div>
   <section class="promo-cards"><div class="promo-section-head"><b>${L2('บัตรที่ใช้ได้','Cards that work')}</b><small>${L2('ได้ทั้ง 2 แบบ · ลงทะเบียน 1 ใบ','Both plans · register 1 card')}</small></div>
-    <div class="pcg">
-      ${tile('mangmoom','แมงมุม','EMV','แมงมุม EMV','Mangmoom EMV')}${tile('mrt','MRT','EMV','MRT EMV','MRT EMV')}${tile('rabbitvisa','rabbit','VISA','Rabbit Wallet VISA','Rabbit Wallet VISA')}
-      ${tile('credit','Visa','Mastercard','บัตรเครดิต','Credit card',L2('ทุกธนาคารไทย','Every Thai bank'))}${tile('debit','Visa','Mastercard','บัตรเดบิต','Debit card',L2('6 ธนาคาร','6 banks'))}${tile('prepaid','Visa','Mastercard','บัตรเติมเงิน','Prepaid card',L2('ธนาคารไทย / e-money','Thai bank / e-money'))}
-      ${tile('rabbit','rabbit','','Rabbit ทั่วไป','Regular Rabbit',L2('ใช้ได้เฉพาะ Rabbit Wallet VISA','Only Rabbit Wallet VISA works'),false)}
-    </div>
+    <h4 class="pg">${L2('บัตร EMV ของผู้ให้บริการ','Operator EMV cards')}</h4>
+    <div class="pcg">${tile('mangmoom','แมงมุม','EMV','แมงมุม EMV','Mangmoom EMV',mrtNote,true,mm)}${tile('mrt','MRT','EMV','MRT EMV','MRT EMV',mrtNote,true,mm)}${tile('rabbitvisa','rabbit','VISA','Rabbit Wallet VISA','Rabbit Wallet VISA')}</div>
+    <h4 class="pg">${L2('บัตรธนาคาร','Bank cards')}</h4>
+    <div class="pcg">${tile('credit','Visa','Mastercard','บัตรเครดิต','Credit card',bankNote||L2('ทุกธนาคารไทย','Every Thai bank'),true,'',!!bankNote)}${tile('debit','Visa','Mastercard','บัตรเดบิต','Debit card',bankNote||L2('6 ธนาคาร','6 banks'),true,'',!!bankNote)}${tile('prepaid','Visa','Mastercard','บัตรเติมเงิน','Prepaid card',bankNote||L2('ธนาคารไทย / e-money','Thai bank / e-money'),true,'',!!bankNote)}</div>
     <p class="promo-prepaid">${L2('เดบิต: กรุงไทย, UOB, SCB, กสิกร, ttb, กรุงศรี · UnionPay ใช้ได้กับเครดิตและเดบิต','Debit: Krungthai, UOB, SCB, Kasikorn, ttb, Krungsri · UnionPay works for credit and debit')}</p>
-  </section>
+    <h4 class="pg">${L2('ใช้ไม่ได้','Does not work')}</h4>
+    <div class="pcg">${tile('rabbit','rabbit','','Rabbit ทั่วไป','Regular Rabbit',L2('ใช้ได้เฉพาะ Rabbit Wallet VISA','Only Rabbit Wallet VISA works'),false,rb)}</div>
+  </section>`;};
+  const who=WHO.map(([k,,,])=>{const[icon,n]=WHOART[k];return`<button type="button" class="gw-o${gw===k?' on':''}" role="radio" aria-checked="${gw===k}" data-who="${k}">${ICON[icon]}<span>${L2(n.replace(' ','/'),{adult:'Adult',student:'Student',senior:'Senior',child:'Child'}[k])}</span></button>`;}).join('');
+  openModal('ประชาสัมพันธ์: วิธีใช้ค่าโดยสารร่วม',`<div class="mh promo-dialog-head"><h2>วิธีใช้ค่าโดยสารร่วม</h2><button class="x" id="newsclose" aria-label="ปิด">${ICON.close}</button></div>
+  <div class="promo-intro"><span class="promo-calendar" aria-hidden="true">${ICON.deal}</span><div><b>เริ่มสิทธิ 1 ม.ค. 2570</b><small>ลงทะเบียนในเป๋าตังตั้งแต่ 15 ธ.ค. · เลือก 1 สิทธิ</small></div></div>
+  <div class="promo-section-head"><b>${L2('ผู้โดยสาร','Passenger')}</b><small>${L2('กดเพื่อดูสีบัตรและราคา','Tap to see card colours and prices')}</small></div>
+  <div class="gw" id="gw" role="radiogroup" aria-label="${L2('ประเภทผู้โดยสาร','Passenger type')}">${who}</div>
+  <div class="promo-section-head"><b>${L2('เลือก 1 แบบ','Choose 1 plan')}</b><small>${L2('ยืนยันแล้วเปลี่ยนสิทธิหรือบัตรได้รวม 1 ครั้ง','After you confirm, you can change the plan or the card once in total')}</small></div>
+  <div id="gbody">${body()}</div>
   <div class="promo-section-head promo-step-title"><b>${L2('วิธีลงทะเบียน','How to register')}</b><small>${L2('ทำตาม 4 ขั้นตอน','Follow 4 steps')}</small></div>
   <ol class="ps">${step(1,ICON.card,'เปิดเป๋าตัง','Open Paotang')}${step(2,ICON.deal,'เลือกสิทธิ','Pick a plan')}${step(3,ICON.plus,'ผูกบัตร EMV','Link an EMV card')}${step(4,ICON.check,'รอผล แล้วแตะบัตร','Wait, then tap')}</ol>
   <p class="promo-refund"><span aria-hidden="true">↩</span> เงินส่วนต่างคืนเข้า G-Wallet ภายใน 3 วัน</p>
@@ -740,6 +750,9 @@ function openFareAnnouncement(){
   `);
   mbox.classList.add('news');   // a card in the middle of the screen: closed with its x or a tap outside, no button
   $('#newsclose').onclick=closeModal;
+  $('#gw').onclick=e=>{const b=e.target.closest('[data-who]');if(!b||b.dataset.who===gw)return;gw=b.dataset.who;
+    $('#gw').querySelectorAll('.gw-o').forEach(x=>{const on=x.dataset.who===gw;x.classList.toggle('on',on);x.setAttribute('aria-checked',String(on));});
+    $('#gbody').innerHTML=body();};
 }
 // the common fare poster, shown once on the first visit; closing it shrinks it into the menu button, where the
 // same news stays (the red dot)
