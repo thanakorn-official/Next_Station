@@ -317,6 +317,19 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await ctx.close();
 }
 
+/* ---------- how to use the common fare: plans with their lines, and the cards that work ---------- */
+{
+  const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light' });
+  await p.evaluate(() => { document.querySelector('#menubtn').click(); }); await p.waitForTimeout(450);
+  await p.evaluate(() => document.querySelector('#newsbtn').click()); await p.waitForTimeout(600);
+  const g = await p.evaluate(() => ({ plans: document.querySelectorAll('.pp-plan').length, counts: [...document.querySelectorAll('.pp-cnt b')].map(x => x.textContent), dots: [...document.querySelectorAll('.pp-plan')].map(x => x.querySelectorAll('.pl:not(.off)').length), ok: document.querySelectorAll('.pc:not(.no)').length, no: document.querySelectorAll('.pc.no').length, steps: document.querySelectorAll('.ps li').length }));
+  ok(g.plans === 2 && g.counts.join() === '8,2' && g.dots.join() === '8,2', 'each plan shows how many lines it covers, with a coloured dot per line', JSON.stringify(g));
+  ok(g.ok === 6 && g.no === 1 && g.steps === 4, 'the cards that work and the one that does not are pictured; four steps', JSON.stringify(g));
+  ok(errs.length === 0, 'no console errors in the common fare guide', errs.join(' | '));
+  await ctx.close();
+}
+
+
 /* ---------- language: Thai / English ---------- */
 {
   const { ctx, p, errs } = await open({ ...phone, colorScheme: 'light', locale: 'en-US' });

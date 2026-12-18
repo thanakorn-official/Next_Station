@@ -710,20 +710,31 @@ function openFareAnnouncement(){
   setMenu(false);
   try{localStorage.setItem(ANNOUNCEMENT_KEY,ANNOUNCEMENT_VERSION);}catch(e){}
   updateAnnouncementDot();
-  const cardArt=(kind,brand,sub)=>`<span class="promo-card-art ${kind}" aria-hidden="true"><i></i><b>${brand}</b><small>${sub}</small></span>`;
+  const art=(kind,brand,sub)=>`<span class="promo-card-art ${kind}" aria-hidden="true"><i></i><b>${brand}</b><small>${sub}</small></span>`;
+  const chip=(k,th,en,off)=>`<span class="pl${off?' off':''}"><i style="background:${off?'':PAL[k].ring}"></i><small>${L2(th,en)}</small></span>`;
+  const tile=(kind,brand,sub,th,en,note,ok=true)=>`<div class="pc${ok?'':' no'}"><em class="tk">${ok?ICON.check:ICON.close}</em>${art(kind,brand,sub)}<b>${L2(th,en)}</b>${note?`<small>${note}</small>`:''}</div>`;
+  const step=(n,icon,th,en)=>`<li><span class="ps-i">${icon}<i>${n}</i></span><b>${L2(th,en)}</b></li>`;
   openModal('ประชาสัมพันธ์: วิธีใช้ค่าโดยสารร่วม',`<div class="mh promo-dialog-head"><h2>วิธีใช้ค่าโดยสารร่วม</h2><button class="x" id="newsclose" aria-label="ปิด">${ICON.close}</button></div>
   <div class="promo-intro"><span class="promo-calendar" aria-hidden="true">${ICON.deal}</span><div><b>เริ่มสิทธิ 1 ม.ค. 2570</b><small>ลงทะเบียนในเป๋าตังตั้งแต่ 15 ธ.ค. · เลือก 1 สิทธิ</small></div></div>
-  <div class="promo-plans"><div class="promo-plan"><span class="promo-plan-icon" aria-hidden="true">↔</span><div><b>17–45 บาท / เที่ยว</b><small>รถไฟฟ้า 8 สาย · ไม่รวม BRT</small></div></div><div class="promo-plan"><span class="promo-plan-icon" aria-hidden="true">◷</span><div><b>สูงสุด 40 บาท / วัน</b><small>แดง + ม่วง · นร./นศ. 30 บาท</small></div></div></div>
-  <p class="promo-limit">ยืนยันแล้วเปลี่ยนสิทธิหรือบัตรได้รวม 1 ครั้ง</p>
-  <section class="promo-cards"><div class="promo-section-head"><b>บัตรที่ร่วมสิทธิ</b><small>ลงทะเบียนบัตรของตัวเอง 1 ใบ</small></div>
-    <div class="promo-network-list"><div class="promo-network"><span class="promo-network-icon" aria-hidden="true">${ICON.card}</span><span><b>เครดิต</b><small>Visa / Mastercard / UnionPay · ทุกธนาคารไทย</small></span></div>
-      <div class="promo-network"><span class="promo-network-icon" aria-hidden="true">${ICON.card}</span><span><b>เดบิต</b><small>Visa / Mastercard / UnionPay · กรุงไทย, UOB, SCB, กสิกร, ttb, กรุงศรี</small></span></div></div>
-    <div class="promo-emv-grid"><div class="promo-emv">${cardArt('mangmoom','แมงมุม','EMV')}<b>แมงมุม EMV</b></div><div class="promo-emv">${cardArt('mrt','MRT','EMV')}<b>MRT EMV</b></div><div class="promo-emv">${cardArt('rabbitvisa','rabbit','VISA')}<b>Rabbit Wallet VISA</b></div></div>
-    <p class="promo-prepaid">บัตรเติมเงิน Visa / Mastercard จากธนาคารไทยหรือ e-money ที่ได้รับอนุญาต</p>
-    <p class="promo-rabbit-note">Rabbit ทั่วไปไม่ร่วม · ใช้ได้เฉพาะ Rabbit Wallet VISA</p>
+  <div class="promo-section-head"><b>${L2('เลือก 1 แบบ','Choose 1 plan')}</b><small>${L2('ยืนยันแล้วเปลี่ยนสิทธิหรือบัตรได้รวม 1 ครั้ง','After you confirm, you can change the plan or the card once in total')}</small></div>
+  <div class="pp">
+    <section class="pp-plan"><div class="pp-top"><span class="pp-n">1</span><div><b class="pp-price">17–45</b><small>${L2('บาท / เที่ยว','baht / trip')}</small></div><span class="pp-cnt"><b>8</b>${L2('สาย','lines')}</span></div>
+      <div class="pl-row">${chip('1','เขียว','Green')}${chip('3','ทอง','Gold')}${chip('BL','น้ำเงิน','Blue')}${chip('PP','ม่วง','Purple')}${chip('4','เหลือง','Yellow')}${chip('5','ชมพู','Pink')}${chip('RN','แดง','Red')}${chip('ARL','แอร์พอร์ต','Airport')}${chip('','BRT','BRT',true)}</div>
+      <p class="pp-note">${ICON.close}<span>${L2('ไม่รวม BRT','BRT not included')}</span></p></section>
+    <section class="pp-plan"><div class="pp-top"><span class="pp-n">2</span><div><b class="pp-price">40</b><small>${L2('บาท / วัน · นร./นศ. 30','baht / day · students 30')}</small></div><span class="pp-cnt"><b>2</b>${L2('สาย','lines')}</span></div>
+      <div class="pl-row">${chip('RN','แดง','Red')}${chip('PP','ม่วง','Purple')}</div>
+      <p class="pp-note">${ICON.check}<span>${L2('นั่งกี่เที่ยวก็ได้ในวันเดียวกัน เฉพาะ 2 สายนี้','Ride as often as you like in one day, on these 2 lines only')}</span></p></section>
+  </div>
+  <section class="promo-cards"><div class="promo-section-head"><b>${L2('บัตรที่ใช้ได้','Cards that work')}</b><small>${L2('ได้ทั้ง 2 แบบ · ลงทะเบียน 1 ใบ','Both plans · register 1 card')}</small></div>
+    <div class="pcg">
+      ${tile('mangmoom','แมงมุม','EMV','แมงมุม EMV','Mangmoom EMV')}${tile('mrt','MRT','EMV','MRT EMV','MRT EMV')}${tile('rabbitvisa','rabbit','VISA','Rabbit Wallet VISA','Rabbit Wallet VISA')}
+      ${tile('credit','Visa','Mastercard','บัตรเครดิต','Credit card',L2('ทุกธนาคารไทย','Every Thai bank'))}${tile('debit','Visa','Mastercard','บัตรเดบิต','Debit card',L2('6 ธนาคาร','6 banks'))}${tile('prepaid','Visa','Mastercard','บัตรเติมเงิน','Prepaid card',L2('ธนาคารไทย / e-money','Thai bank / e-money'))}
+      ${tile('rabbit','rabbit','','Rabbit ทั่วไป','Regular Rabbit',L2('ใช้ได้เฉพาะ Rabbit Wallet VISA','Only Rabbit Wallet VISA works'),false)}
+    </div>
+    <p class="promo-prepaid">${L2('เดบิต: กรุงไทย, UOB, SCB, กสิกร, ttb, กรุงศรี · UnionPay ใช้ได้กับเครดิตและเดบิต','Debit: Krungthai, UOB, SCB, Kasikorn, ttb, Krungsri · UnionPay works for credit and debit')}</p>
   </section>
-  <div class="promo-section-head promo-step-title"><b>วิธีลงทะเบียน</b><small>ทำตาม 4 ขั้นตอน</small></div>
-  <ol class="promo-steps"><li><span><b>เปิดเป๋าตัง → G-Wallet</b><small>ยืนยันตัวตน หากแอปขอ</small></span></li><li><span><b>กดแบนเนอร์มาตรการรถไฟฟ้า</b><small>เลือก 17–45 บาท/เที่ยว หรือ 40 บาท/วัน (นร./นศ. 30)</small></span></li><li><span><b>ผูกบัตร EMV ของตัวเอง</b><small>กรอกข้อมูลบัตรที่ร่วมรายการ แล้วยืนยันเงื่อนไข</small></span></li><li><span><b>รอผลลงทะเบียนสำเร็จ</b><small>เริ่มใช้ 1 ม.ค. 2570 · แตะบัตรใบเดิมเข้า–ออก</small></span></li></ol>
+  <div class="promo-section-head promo-step-title"><b>${L2('วิธีลงทะเบียน','How to register')}</b><small>${L2('ทำตาม 4 ขั้นตอน','Follow 4 steps')}</small></div>
+  <ol class="ps">${step(1,ICON.card,'เปิดเป๋าตัง','Open Paotang')}${step(2,ICON.deal,'เลือกสิทธิ','Pick a plan')}${step(3,ICON.plus,'ผูกบัตร EMV','Link an EMV card')}${step(4,ICON.check,'รอผล แล้วแตะบัตร','Wait, then tap')}</ol>
   <p class="promo-refund"><span aria-hidden="true">↩</span> เงินส่วนต่างคืนเข้า G-Wallet ภายใน 3 วัน</p>
   <p class="promo-official"><a href="https://www.xn--17-45-ibr5ca7a6l1hkc.th/terms-conditions-consent" target="_blank" rel="noopener">ดูรายชื่อบัตรและเงื่อนไขทางการ ${ICON.ext}</a></p>
   `);
