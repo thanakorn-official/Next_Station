@@ -129,6 +129,13 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok((await p.$$('.mt-leg')).length === 2 && (await text(p, '.mt-total')).includes('บาท'), 'a trip with a stop shows one card per leg and a total');
   await p.focus('.row[data-i="1"] .grip'); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(700);
   ok((await state(p)).A === oldB, 'the arrow keys on the handle move a row up, and the trip follows the new order');
+  await p.click('#addstop'); await p.waitForTimeout(300); await p.evaluate(() => window.__app.pick('S1')); await p.waitForTimeout(500);
+  await p.click('#addstop'); await p.waitForTimeout(300); await p.evaluate(() => window.__app.pick('N5')); await p.waitForTimeout(500);
+  ok((await p.$$('.row')).length === 3 && await p.isVisible('.row.sum'), 'over three rows the card folds into three: first, the stops between, last');
+  await p.click('.row.sum'); await p.waitForTimeout(300);
+  ok(await p.isVisible('.sumh') && (await p.$$('.row')).length > 3, 'tapping the middle row shows every stop, with a button to fold them again');
+  await p.click('.sumh'); await p.waitForTimeout(300);
+  ok(await p.isVisible('.row.sum'), 'the fold button folds them again');
   await trip(p, 'BL10', 'E1');
   await p.click('[data-clr=A]'); await p.click('[data-clr=B]'); await p.waitForTimeout(300);
   ok((await state(p)).A === null && !(await p.isVisible('#sheet')), 'clearing both hides the sheet again');
