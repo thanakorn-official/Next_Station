@@ -25,7 +25,7 @@ function listFill(q){
   D.stations.forEach(s=>{if(match(s,q))(by[s.lines[0]]=by[s.lines[0]]||[]).push(s);});
   act=-1; oq.removeAttribute('aria-activedescendant');
   ol.innerHTML=Object.keys(LN).filter(k=>by[k]).map(k=>`<div role="group" aria-label="${LN[k][0]}"><div class="grp" aria-hidden="true"><i style="background:${PAL[k].ring}"></i>${LN[k][0]}</div>`+
-    by[k].map(s=>`<div role="option" class="os" id="o-${s.id}" data-id="${s.id}" aria-selected="false">${code(s.id)}<span><span class="th">${sn(s)}</span>${LANG.alt(s)!==sn(s)?` <span class="${LANG.get()==='en'?'th':'en'}"${LANG.get()==='en'?'':' lang="en"'}>${LANG.alt(s)}</span>`:''}</span></div>`).join('')+'</div>').join('')
+    by[k].map(s=>`<div role="option" class="os" id="o-${s.id}" data-id="${s.id}" aria-selected="false">${code(s.id)}<span><span class="th">${sn(s)}</span>${LANG.alt(s)!==sn(s)?` <span class="${LANG.get()==='en'?'th':'en'}" lang="${LANG.get()==='en'?'th':'en'}">${LANG.alt(s)}</span>`:''}</span></div>`).join('')+'</div>').join('')
     ||`<p class="empty">ไม่พบสถานีที่ชื่อ “${esc(oq.value)}” ลองพิมพ์ชื่อสั้นลง หรือพิมพ์รหัส เช่น N8</p>`;
 }
 const openList=()=>{ol.hidden=false;oq.setAttribute('aria-expanded','true');};

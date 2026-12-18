@@ -148,14 +148,14 @@ function tr(s){
 const ATTR=['aria-label','title','placeholder','alt','data-label'];
 const done=new WeakMap();      // text node / element -> {attr or '': [thai, english]}
 function doText(n){
-  const v=n.nodeValue; if(!TH.test(v))return;
+  const v=n.nodeValue; if(!TH.test(v)||(n.parentElement&&n.parentElement.closest('[lang=th]')))return;
   const e=tr(v); if(e===v)return;
   done.set(n,{'':[v,e]}); n.nodeValue=e;
 }
 function doAttrs(el){
   for(const a of ATTR){const v=el.getAttribute&&el.getAttribute(a); if(v&&TH.test(v)){const e=tr(v); if(e!==v){const d=done.get(el)||{}; d[a]=[v,e]; done.set(el,d); el.setAttribute(a,e);}}}
 }
-const SKIP={acceptNode:n=>n.nodeType===1&&/^(SCRIPT|STYLE)$/.test(n.tagName)?2:1};   // 2 = reject the whole subtree
+const SKIP={acceptNode:n=>n.nodeType===1&&(/^(SCRIPT|STYLE)$/.test(n.tagName)||n.getAttribute('lang')==='th')?2:1};   // an element marked lang=th keeps its Thai   // 2 = reject the whole subtree
 function walk(root,fn){
   if(root.nodeType===3){fn.text(root);return;}
   if(root.nodeType!==1||/^(SCRIPT|STYLE)$/.test(root.tagName))return;
