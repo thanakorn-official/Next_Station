@@ -29,7 +29,9 @@ try {
   // the browser's install event -> the offer appears -> tapping it calls prompt()
   await p.evaluate(() => { const e = new Event('beforeinstallprompt'); e.prompt = () => { window.__prompted = true; }; e.userChoice = Promise.resolve({ outcome: 'accepted' }); dispatchEvent(e); });
   ok(await p.isVisible('#install'), 'Android: install offer shown after beforeinstallprompt');
-  await p.click('#install'); await p.waitForTimeout(200);
+  await p.click('#install'); await p.waitForTimeout(300);
+  ok((await p.textContent('#mbox')).includes('เพิ่มไปยังหน้าจอโฮม') && (await p.textContent('#mbox')).includes('ติดตั้งแอป'), 'Android: the install button opens a card with the steps for Android and iPhone');
+  await p.click('#doinstall'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => window.__prompted === true), 'Android: tapping it opens the install prompt');
   ok(await p.evaluate(() => document.querySelector('#install').classList.contains('busy') && !document.querySelector('#install').hidden),
     'Android: after "install" the button spins until the phone has installed the app');

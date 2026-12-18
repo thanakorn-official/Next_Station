@@ -24,6 +24,8 @@ button:active{transform:scale(.985)}
 #rsvg .st,#rsvg .xf{fill:var(--surface);stroke:var(--ink);vector-effect:non-scaling-stroke;transform:scale(var(--inv,1));transform-box:fill-box;transform-origin:center}
 #rsvg .st{stroke-width:2px}
 #rsvg .xf{stroke-width:3px}
+.stq{display:block;width:100%;min-height:48px;margin:14px 0 0;padding:0 16px;border:1.5px solid var(--rule);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit}
+.stq:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .stl{margin-top:10px;border:1.5px solid var(--rule);border-radius:14px}
 .stl summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;cursor:pointer;list-style:none}
 .stl summary::-webkit-details-marker{display:none}
@@ -96,22 +98,26 @@ button:active{transform:scale(.985)}
 .mk.b{border-color:var(--mkc,var(--ink));background:var(--mkc,var(--ink))}
 .chips{display:flex;justify-content:flex-end;align-items:center;min-width:0;padding:0 4px 4px 0}
 /* the menu: one round button (same look as the theme switch) that opens the card and theme buttons beside it */
-.menu{display:flex;align-items:flex-start;gap:12px}
-.mitems{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:12px;max-width:calc(100vw - 84px)}   /* narrow phones: a second row instead of running off the screen */
-.mitems>:nth-last-child(6){translate:312px 0}
-.menu.open .mitems>:nth-last-child(6){transition-delay:.2s}
-.mitems>*{opacity:0;visibility:hidden;translate:52px 0;scale:.6;transition:opacity .2s,translate .35s var(--ease),scale .35s var(--ease),visibility 0s .35s}
-.mitems>:nth-last-child(2){translate:104px 0}
-.mitems>:nth-last-child(3){translate:156px 0}
-.mitems>:nth-last-child(4){translate:208px 0}   /* all tuck in behind the menu button */
-.mitems>:nth-last-child(5){translate:260px 0}
+.menu{position:relative;display:flex;align-items:flex-start;gap:12px}
+/* the items drop down in a column under the button, and tuck back up into it */
+.mitems{position:absolute;right:0;top:calc(100% + 14px);display:flex;flex-direction:column;align-items:flex-end;gap:14px}
+.mitems>*{opacity:0;visibility:hidden;translate:0 calc(-54px*(var(--i,0) + 1));scale:.6;transition:opacity .2s,translate .35s var(--ease),scale .35s var(--ease),visibility 0s .35s}
+.mitems>.off{display:none}
 .mitems>[hidden]{display:none}
 .hamburger{z-index:1}
+/* open: the rest of the screen dims and cannot be pressed (a tap on it closes the menu), and every button says what it is */
+#top:has(.menu.open){z-index:40}
+.menu::before{content:"";position:fixed;inset:0;background:#0a1020;opacity:0;visibility:hidden;transition:opacity .25s,visibility 0s .25s}
+.menu.open::before{opacity:.55;visibility:visible;transition:opacity .25s}
+.mitems>*,.hamburger{z-index:1}
+.mitems>[data-label]::before{content:attr(data-label);position:absolute;top:50%;right:calc(100% + 14px);translate:0 -50%;padding:5px 12px;border-radius:10px;background:var(--ink);color:var(--surface);font:600 14.5px/1.4 var(--display);white-space:nowrap;box-shadow:0 2px 8px #0004;pointer-events:none}
 .menu.open .mitems>*{opacity:1;visibility:visible;translate:0;scale:1;transition:opacity .2s,translate .35s var(--ease),scale .35s var(--ease)}
-.menu.open .mitems>:nth-last-child(2){transition-delay:.04s}
-.menu.open .mitems>:nth-last-child(3){transition-delay:.08s}
-.menu.open .mitems>:nth-last-child(4){transition-delay:.12s}
-.menu.open .mitems>:nth-last-child(5){transition-delay:.16s}
+.menu.open .mitems>*{transition-delay:calc(var(--i,0)*.04s)}
+.mitems.swap>*{animation:menu-pop .26s var(--ease) both}
+@keyframes menu-pop{from{opacity:0;translate:0 -14px;scale:.85}}
+#setbtn[aria-pressed=true]{background:var(--ink);color:var(--surface)}
+#langbtn{cursor:not-allowed;box-shadow:4px 4px #0006;border-color:#0006}
+#langbtn>.i{opacity:.45}
 .rbtn{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:2px solid var(--ink);border-radius:50%;background:var(--surface);color:var(--ink);box-shadow:4px 4px var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rbtn:active{box-shadow:0 0 var(--ink);transform:translate(3px,3px)}
 .rbtn:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
@@ -119,9 +125,9 @@ button:active{transform:scale(.985)}
 .menu:has(#newsbtn.unread) #menubtn[aria-expanded=false]::after,
 #newsbtn.unread::after{content:"";position:absolute;right:-3px;top:-3px;width:11px;height:11px;border:2px solid var(--surface);border-radius:50%;background:#d9271c;box-shadow:0 0 0 1px #8f1710}
 /* install: its name under the button; a spin while installing */
-#install.busy::before{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(var(--focus) 0 30%,#0000 0);animation:spin 1s linear infinite;
+#install.busy::after{content:"";position:absolute;inset:-7px;border-radius:50%;background:conic-gradient(var(--focus) 0 30%,#0000 0);animation:spin 1s linear infinite;
   -webkit-mask:radial-gradient(circle,#0000 calc(50% - 3.5px),#000 calc(50% - 3px));mask:radial-gradient(circle,#0000 calc(50% - 3.5px),#000 calc(50% - 3px))}
-#install .pct{position:absolute;top:calc(100% + 6px);left:50%;translate:-50% 0;padding:1px 6px;border-radius:6px;background:var(--ink);color:var(--surface);font:700 11px/1.5 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
+#install .pct{display:none;position:absolute;top:50%;right:calc(100% + 12px);translate:0 -50%;padding:1px 6px;border-radius:6px;background:var(--ink);color:var(--surface);font:700 11px/1.5 var(--display);font-variant-numeric:tabular-nums;white-space:nowrap}
 #install .pct:empty{display:none}
 /* From Uiverse.io by JulanDeAlb - https://uiverse.io/JulanDeAlb/tall-swan-6
    MIT License, Copyright (c) JulanDeAlb (JulanDeAlb) */
@@ -500,6 +506,22 @@ button:active{transform:scale(.985)}
 .mbox .btn.primary{margin-top:18px}
 .mfoot .btn.primary{margin-top:0}
 .ios-steps{margin:12px 0;padding-left:22px;font-size:16px;line-height:1.9}
+.inst{margin:14px 0;padding:14px 16px;border:1.5px solid var(--rule);border-radius:16px}
+.inst.me{border-color:var(--ink);background:var(--sunken)}
+.inst h3{display:flex;align-items:center;gap:8px;margin:0 0 10px;font:600 17px/1.4 var(--display)}
+.inst h3 .i{width:22px;height:22px}
+.inst h3 small{font:400 13px/1.4 var(--text);color:var(--ink-2)}
+.inst .btn{width:100%;margin:0 0 12px;gap:8px}
+.is{margin:0;padding:0;list-style:none;display:grid;gap:10px}
+.is li{display:flex;align-items:flex-start;gap:12px;font-size:15.5px;line-height:1.5}
+.is-n{flex:none;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--surface);font:700 14px/1 var(--display)}
+.is-note{margin:10px 0 0;font-size:13px;line-height:1.5;color:var(--ink-2)}
+.st-open{width:100%;justify-content:flex-start;gap:12px;margin:14px 0 0;padding:10px 14px;text-align:left}
+.st-open .i{flex:none}
+.st-open span{flex:1;display:grid;gap:2px}
+.st-open small{font:400 13px/1.4 var(--text);color:var(--ink-2)}
+.st-open>.i:last-child{width:18px;height:18px;opacity:.6}
+.msub+.inote{margin-top:16px}
 .promo-intro{display:flex;align-items:center;gap:10px;margin:5px 0 9px;padding:8px 11px;border-left:4px solid var(--deal);border-radius:0 11px 11px 0;background:var(--deal-bg);line-height:1.35}
 .promo-dialog-head h2{font-size:20px}
 .promo-calendar{display:grid;place-items:center;flex:none;width:32px;height:32px;border-radius:9px;background:var(--surface);color:var(--deal)}
@@ -630,6 +652,9 @@ button:active{transform:scale(.985)}
 .po-note{margin:14px 0 0;font-size:11.5px;line-height:1.5;color:#c4cbe6}
 @media (max-height:760px){.po-train{display:none}.po-title b{font-size:68px}.mbox .po-list{margin:16px 0;gap:8px}.po-list li{padding:10px 14px}}
 @media (prefers-reduced-motion:reduce){.po-train .car{animation:none}}
+/* the announcement: a card in the middle of the screen */
+.modal:has(.mbox.news){align-items:center;padding:16px}
+.mbox.news{max-width:440px;max-height:88vh;border-radius:24px;padding-bottom:20px}
 .modal.fly{animation:none;background:#0a102000;transition:background .5s}
 .about{margin:0;padding-left:20px;font-size:14.5px;line-height:1.6;color:var(--ink-2)}
 .about li+li{margin-top:4px}

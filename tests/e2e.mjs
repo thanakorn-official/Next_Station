@@ -78,9 +78,16 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   // the menu's station list, and the time card above the coupon
   await trip(p, 'YL01', 'PK22');
   ok(await p.evaluate(() => { const s = document.querySelector('.sum'), d = document.querySelector('.deal'); return !!(s.compareDocumentPosition(d) & 4); }) && /\d+ สถานี/.test(await text(p, '.sum')), 'time and station count sit above the coupon', await text(p, '.sum'));
-  await p.evaluate(() => document.querySelector('#stbtn').click()); await p.waitForTimeout(400);
+  await p.evaluate(() => document.querySelector('#aboutbtn').click()); await p.waitForTimeout(400);
+  await p.click('#stopen'); await p.waitForTimeout(400);
   await p.click('.stl summary'); await p.waitForTimeout(250);
   ok((await p.$$('.stl')).length === 11 && (await text(p, '.stl[open]')).includes('คูคต'), 'the station list names every line and its stations', (await text(p, '.stl[open] summary')));
+  ok((await text(p, '.stl summary')).includes('สายสีเขียว (สุขุมวิท)') && !(await text(p, '#stlist')).includes('MRT สาย'), 'lines are named by colour, the operator only as small text', (await text(p, '.stl summary')));
+  await p.fill('#stq', 'แดง'); await p.waitForTimeout(250);
+  const hit = await p.$$eval('.stl', xs => xs.map(x => x.innerText.replace(/\s+/g, ' ').slice(0, 24)));
+  ok(hit.some(h => h.includes('สายสีแดงเข้ม')) && hit.some(h => h.includes('สายสีแดงอ่อน')), 'the station list can be searched, by colour too', hit.join(' | '));
+  await p.fill('#stq', 'หมอชิต'); await p.waitForTimeout(250);
+  ok((await p.$$('.stl')).length >= 1 && (await text(p, '#stsum')).includes('พบ'), 'and by station name', await text(p, '#stsum'));
   await p.click('#stclose'); await p.waitForTimeout(300);
 
   // other ways to go: the shortest first, a tap takes another
@@ -135,12 +142,15 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok(tiles.length > 0 && tiles.every(t => t[1] === 514) && tiles.some(t => t[0].includes('/light/2/')), 'zooming in loads sharp level-2 tiles', `${tiles.length} tiles`);
 
   // dark mode
-  await p.click('[data-clr=A]'); await p.click('#menubtn'); await p.waitForTimeout(400); await p.click('#themebtn'); await p.waitForTimeout(1200);
+  await p.click('[data-clr=A]'); await p.click('#menubtn'); await p.waitForTimeout(400); await p.click('#setbtn'); await p.waitForTimeout(400); await p.click('#themebtn'); await p.waitForTimeout(1200);
   ok((await p.$eval('html', e => e.dataset.theme)) === 'dark' && (await p.$eval('#base', e => e.getAttribute('src'))) === 'map/dark.webp', 'theme button switches to the dark map');
   ok((await p.$$eval('#tiles img', xs => xs.every(x => x.getAttribute('src').includes('/dark/')))), 'tiles switch to dark too');
   ok((await p.evaluate(() => localStorage.getItem('theme'))) === 'dark', 'the choice is remembered');
 
   // search closes with Escape
+  const under = await p.evaluate(() => { const r = document.querySelector('[data-slot=A]').getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2).closest('.row'); });
+  ok(!under && (await p.$$eval('#mitems > [data-label]', xs => xs.filter(x => x.offsetParent).every(x => getComputedStyle(x, '::before').content !== 'none') && xs.some(x => x.offsetParent))) === true, 'with the menu open the screen behind it cannot be pressed, and its buttons are named', String(under));
+  await p.click('#menubtn'); await p.waitForTimeout(500);
   await p.click('[data-slot=A]'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
   ok(!(await p.isVisible('#search')), 'Escape closes the search');
   ok(errs.length === 0, 'no console errors on the phone', errs.join(' | '));
@@ -294,7 +304,7 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   ok(await p.evaluate(() => document.activeElement.id === 'sq'), '"/" opens station search');
   await p.keyboard.type('อโศก'); await p.keyboard.press('ArrowDown'); await p.keyboard.press('Enter'); await p.waitForTimeout(400);
   ok((await state(p)).A === 'E4', 'arrow keys and Enter pick a search result');
-  await p.click('#menubtn'); await p.waitForTimeout(400); await p.focus('#prefbtn'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
+  await p.click('#menubtn'); await p.waitForTimeout(400); await p.click('#setbtn'); await p.waitForTimeout(400); await p.focus('#prefbtn'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => document.activeElement.id === 'mbox'), 'opening a dialog moves focus into it');
   await p.focus('input[value=senior]'); await p.keyboard.press('Space'); await p.waitForTimeout(150);
   ok(await p.evaluate(() => document.activeElement.value === 'senior' && document.querySelector('input[value=senior]').checked), 'changing an option keeps focus on it');

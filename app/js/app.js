@@ -618,13 +618,27 @@ function openInfo(notes,pf,price){
   $('#iclose').onclick=closeModal; $('#idone2').onclick=closeModal;
 }
 // the menu's station list: every line, how many stations it has, and what each is called
+// how the station list names a line: the colour first, the operator only as the small text under it
+const LINETITLE={'1':'สายสีเขียว (สุขุมวิท)','2':'สายสีเขียวเข้ม (สีลม)','3':'สายสีทอง','4':'สายสีเหลือง','5':'สายสีชมพู','BL':'สายสีน้ำเงิน','PP':'สายสีม่วง','RN':'สายสีแดงเข้ม','RW':'สายสีแดงอ่อน','ARL':'แอร์พอร์ต เรล ลิงก์','BRT':'สาทร–ราชพฤกษ์'};
 function openStations(){
   const lines=[['1',['1']],['2',['2']],['3',['3']],['BL',['BLl','BLw']],['PP',['PP']],['4',['4']],['5',['5','5b']],['RN',['RN']],['RW',['RW']],['ARL',['ARL']],['BRT',['BRT']]]
     .map(([l,keys])=>[l,[...new Set(keys.flatMap(k=>window.LINESEQ[k]))].filter(id=>ST[id])]);
   const total=new Set(lines.flatMap(([,ids])=>ids)).size;
   openModal('สถานีทั้งหมด',`<div class="mh"><h2>สถานีทั้งหมด</h2><button class="x" id="stclose" aria-label="ปิด">${ICON.close}</button></div>
-  <p class="msub"><b>${lines.length}</b> สาย · <b>${total}</b> รหัสสถานีที่เปิดให้บริการ แตะสายเพื่อดูชื่อ</p>`+
-    lines.map(([l,ids])=>`<details class="stl" style="--c:${PAL[l].ring}"><summary><i aria-hidden="true"></i><span>${LN[l][0]}<small>${LN[l][3]}</small></span><b>${ids.length} สถานี</b>${ICON.chev}</summary><ol>${ids.map(id=>`<li>${code(id)}<span>${ST[id].th}${ST[id].en?`<small>${ST[id].en}</small>`:''}</span></li>`).join('')}</ol></details>`).join(''));
+  <input id="stq" class="stq" type="search" autocomplete="off" enterkeyhint="search" aria-label="ค้นหาในรายการสถานี" placeholder="ค้นหาชื่อ รหัส สี หรือสาย">
+  <p class="msub" id="stsum"></p><div id="stlist"></div>`);
+  const draw=()=>{
+    const q=norm($('#stq').value);
+    const out=lines.map(([l,ids])=>{
+      const own=!q||lineHit(l,q)||norm(LINETITLE[l]).includes(q);   // the line itself matches: all its stations
+      const shown=ids.filter(id=>own||norm(ST[id].th).includes(q)||norm(ST[id].en).includes(q)||norm(id).includes(q));
+      return[l,ids,shown];
+    }).filter(([,,shown])=>shown.length);
+    const n=new Set(out.flatMap(([,,shown])=>shown)).size;
+    $('#stsum').innerHTML=q?(n?`พบ <b>${n}</b> สถานีใน <b>${out.length}</b> สาย`:'ไม่พบ ลองพิมพ์ชื่อสั้นลง รหัส เช่น N8 หรือสี เช่น แดง'):`<b>${lines.length}</b> สาย · <b>${total}</b> รหัสสถานีที่เปิดให้บริการ แตะสายเพื่อดูชื่อ`;
+    $('#stlist').innerHTML=out.map(([l,ids,shown])=>`<details class="stl" style="--c:${PAL[l].ring}"${q?' open':''}><summary><i aria-hidden="true"></i><span>${LINETITLE[l]}<small>${LN[l][3]} · ${LN[l][1]}</small></span><b>${q&&shown.length<ids.length?`${shown.length}/${ids.length}`:ids.length} สถานี</b>${ICON.chev}</summary><ol>${shown.map(id=>`<li>${code(id)}<span>${ST[id].th}${ST[id].en?`<small>${ST[id].en}</small>`:''}</span></li>`).join('')}</ol></details>`).join('');
+  };
+  $('#stq').oninput=draw; draw();
   $('#stclose').onclick=closeModal;
 }
 // the menu's (i): what the app is, where its data comes from, and who made it
@@ -633,6 +647,7 @@ function openAbout(){
   openModal('เกี่ยวกับแอป',`<div class="mh"><h2>เกี่ยวกับแอป</h2><button class="x" id="aclose" aria-label="ปิด">${ICON.close}</button></div>
   <p class="msub">Next Station แผนที่ค่าโดยสารรถไฟฟ้ากรุงเทพฯ แตะสถานีต้นทางและปลายทาง แล้วดูราคาตามบัตรที่คุณมี</p>
   <div class="inote warn">${ICON.warn}<div><b>ไม่ใช่แอปทางการ</b><p>แอปนี้ไม่ใช่แอปของผู้ให้บริการรายใด ราคาที่แสดงใช้เพื่อวางแผนเท่านั้น ราคาจริงให้ยึดตามที่สถานีและประกาศของผู้ให้บริการ</p></div></div>
+  <button class="btn st-open" id="stopen">${ICON.train}<span><b>สถานีทั้งหมด</b><small>ชื่อและจำนวนสถานีของทุกสาย</small></span>${ICON.right}</button>
   <h3>ที่มาของข้อมูล</h3>
   <ul class="about">
     <li>${sourceNote(D)}</li>
@@ -651,12 +666,12 @@ function openAbout(){
   <h3>ผู้จัดทำ</h3>
   <p class="about-by">จัดทำโดย ${ext('https://github.com/thanakorn-official','thanakorn-official')}<br>© 2026 thanakorn-official สงวนลิขสิทธิ์ (All rights reserved) ห้ามคัดลอก แก้ไข หรือเผยแพร่ซ้ำโดยไม่ได้รับอนุญาต ส่วนที่เป็นของผู้อื่นตามรายการเครดิตเป็นไปตามลิขสิทธิ์ของเจ้าของแต่ละราย</p>
   <div class="mfoot"><button class="btn primary" id="adone">ปิด</button></div>`);
-  $('#aclose').onclick=closeModal; $('#adone').onclick=closeModal;
+  $('#aclose').onclick=closeModal; $('#adone').onclick=closeModal; $('#stopen').onclick=openStations;
 }
 const ANNOUNCEMENT_KEY='nextstation-read-announcement',ANNOUNCEMENT_VERSION='common-fare-2027-v3';
 function updateAnnouncementDot(){
   const b=$('#newsbtn'),read=(()=>{try{return localStorage.getItem(ANNOUNCEMENT_KEY)===ANNOUNCEMENT_VERSION;}catch(e){return false;}})();
-  b.innerHTML=ICON.deal;b.classList.toggle('unread',!read);
+  b.innerHTML=ICON.speaker;b.classList.toggle('unread',!read);
   b.setAttribute('aria-label',read?'ประชาสัมพันธ์':'ประชาสัมพันธ์ มีข้อมูลใหม่ที่ยังไม่ได้อ่าน');b.title='ประชาสัมพันธ์';
 }
 function openFareAnnouncement(){
@@ -679,8 +694,9 @@ function openFareAnnouncement(){
   <ol class="promo-steps"><li><span><b>เปิดเป๋าตัง → G-Wallet</b><small>ยืนยันตัวตน หากแอปขอ</small></span></li><li><span><b>กดแบนเนอร์มาตรการรถไฟฟ้า</b><small>เลือก 17–45 บาท/เที่ยว หรือ 40 บาท/วัน (นร./นศ. 30)</small></span></li><li><span><b>ผูกบัตร EMV ของตัวเอง</b><small>กรอกข้อมูลบัตรที่ร่วมรายการ แล้วยืนยันเงื่อนไข</small></span></li><li><span><b>รอผลลงทะเบียนสำเร็จ</b><small>เริ่มใช้ 1 ม.ค. 2570 · แตะบัตรใบเดิมเข้า–ออก</small></span></li></ol>
   <p class="promo-refund"><span aria-hidden="true">↩</span> เงินส่วนต่างคืนเข้า G-Wallet ภายใน 3 วัน</p>
   <p class="promo-official"><a href="https://www.xn--17-45-ibr5ca7a6l1hkc.th/terms-conditions-consent" target="_blank" rel="noopener">ดูรายชื่อบัตรและเงื่อนไขทางการ ${ICON.ext}</a></p>
-  <div class="mfoot"><button class="btn primary" id="newsdone">เข้าใจแล้ว</button></div>`);
-  $('#newsclose').onclick=closeModal;$('#newsdone').onclick=closeModal;
+  `);
+  mbox.classList.add('news');   // a card in the middle of the screen: closed with its x or a tap outside, no button
+  $('#newsclose').onclick=closeModal;
 }
 // the common fare poster, shown once on the first visit; closing it shrinks it into the menu button, where the
 // same news stays (the red dot)
@@ -761,15 +777,30 @@ function openPref(){
 theme.on(()=>mbox.querySelectorAll('.use i').forEach(i=>i.style.setProperty('--c',PAL[i.dataset.l].ring)));
 modal.addEventListener('click',e=>{if(e.target===modal)closeModal();});
 $('#prefbtn').onclick=openPref;
-$('#stbtn').innerHTML=ICON.stops; $('#stbtn').onclick=()=>{setMenu(false);openStations();};
 $('#aboutbtn').innerHTML=ICON.info; $('#aboutbtn').onclick=()=>{setMenu(false);openAbout();};
 updateAnnouncementDot();$('#newsbtn').onclick=openFareAnnouncement;
 setTimeout(offerPoster,400);
 /* the menu (cards, theme): opens beside its button; a tap elsewhere or Escape closes it */
 const menu=$('#menu'), menubtn=$('#menubtn');
-function setMenu(open,fromPop=false){menu.classList.toggle('open',open);menubtn.setAttribute('aria-expanded',String(open));$('#mitems').inert=!open;}
+// the menu has two pages: the menu (settings, about, news, download) and the settings (cards, theme, language)
+let menuPage='menu';
+function layoutMenu(){
+  let i=0;
+  $('#mitems').querySelectorAll(':scope>*').forEach(el=>{
+    const here=el.dataset.in==='both'||el.dataset.in===menuPage;
+    el.classList.toggle('off',!here);
+    if(here&&!el.hidden)el.style.setProperty('--i',i++);
+  });
+  $('#setbtn').setAttribute('aria-pressed',String(menuPage==='set'));
+}
+function setMenu(open,fromPop=false){if(!open&&menuPage!=='menu'){menuPage='menu';layoutMenu();}menu.classList.toggle('open',open);menubtn.setAttribute('aria-expanded',String(open));$('#mitems').inert=!open;}
+$('#setbtn').innerHTML=ICON.sliders; $('#langbtn').innerHTML=ICON.globe;
+$('#setbtn').onclick=()=>{menuPage=menuPage==='set'?'menu':'set';layoutMenu();const m=$('#mitems');m.classList.remove('swap');void m.offsetWidth;m.classList.add('swap');};
+$('#langbtn').onclick=e=>e.preventDefault();   // the language switch comes later
+layoutMenu();
 const closeMenu=()=>{if(menu.classList.contains('open')){setMenu(false);return true;}return false;};
 menubtn.onclick=()=>setMenu(!menu.classList.contains('open'));
+menu.addEventListener('click',e=>{if(e.target===menu&&menu.classList.contains('open')){setMenu(false);menubtn.focus();}});   // a tap on the dimmed screen
 addEventListener('pointerdown',e=>{if(!menu.contains(e.target)&&!modal.contains(e.target))closeMenu();},true);
 addEventListener('keydown',e=>{
   if(e.key==='Escape'){if(modal.classList.contains('open'))closeModal();else if(SR.classList.contains('open'))closeSearch();else if(closeMenu())menubtn.focus();else closePop();return;}
@@ -803,19 +834,30 @@ const canInstall=()=>!IS_TAURI&&!isStandalone()&&(!!installEvt||isIOS||installin
 function showInstall(){
   const b=$('#install'); b.hidden=!canInstall();
   b.classList.toggle('busy',installing);
-  b.querySelector('.pct').textContent=installing?'กำลังติดตั้ง':'ติดตั้ง';
+  b.querySelector('.pct').textContent=installing?'กำลังติดตั้ง':'ติดตั้ง'; b.dataset.label=installing?'กำลังติดตั้ง…':'ดาวน์โหลด'; layoutMenu();
   const say=installing?'กำลังติดตั้งแอป อาจใช้เวลา 1–2 นาที':'ติดตั้งเป็นแอป';
   b.setAttribute('aria-label',say); b.title=say;
 }
-async function doInstall(){
+async function runInstall(){
+  const e=installEvt; if(!e||installing)return; installEvt=null; closeModal(); e.prompt();
+  const c=await e.userChoice;   // a prompt can be shown once; the browser offers a new one later
+  if(c&&c.outcome==='accepted'){installing=true;setTimeout(()=>{installing=false;showInstall();},180000);}
+  showInstall();
+}
+function doInstall(){
   if(installing)return;
-  if(installEvt){const e=installEvt;installEvt=null;e.prompt();const c=await e.userChoice;   // a prompt can be shown once; the browser offers a new one later
-    if(c&&c.outcome==='accepted'){installing=true;setTimeout(()=>{installing=false;showInstall();},180000);}
-    showInstall();return;}
-  openModal('ติดตั้งแอป',`<div class="mh"><h2>ติดตั้งลง iPhone / iPad</h2><button class="x" id="iclose" aria-label="ปิด">${ICON.close}</button></div><p class="msub">iPhone ติดตั้งจากปุ่มนี้โดยตรงไม่ได้ ทำตามนี้ใน Safari</p>
-   <ol class="ios-steps"><li>แตะปุ่ม <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น)</li><li>เลื่อนลง แล้วเลือก <b>“เพิ่มไปยังหน้าจอโฮม”</b></li><li>แตะ <b>เพิ่ม</b> ไอคอน “Next Station” จะอยู่บนหน้าจอโฮม เปิดเต็มจอและใช้ได้แม้ไม่มีเน็ต</li></ol>
+  const step=(n,t)=>`<li><span class="is-n" aria-hidden="true">${n}</span><span>${t}</span></li>`;
+  const android=`<section class="inst${isIOS?'':' me'}"><h3>${ICON.install}Android <small>Chrome</small></h3>`+
+    (installEvt?`<button class="btn primary" id="doinstall">${ICON.install}ติดตั้งเลย</button>`:'')+
+    `<ol class="is">${step(1,'แตะ <b>⋮</b> มุมขวาบนของ Chrome')}${step(2,'เลือก <b>ติดตั้งแอป</b> หรือ <b>เพิ่มลงในหน้าจอหลัก</b>')}${step(3,'แตะ <b>ติดตั้ง</b> ไอคอนจะอยู่บนหน้าจอ ใช้ได้แม้ไม่มีเน็ต')}</ol></section>`;
+  const iphone=`<section class="inst${isIOS?' me':''}"><h3>${ICON.install}iPhone / iPad <small>Safari</small></h3>`+
+    `<ol class="is">${step(1,'แตะ <b>แชร์</b> (สี่เหลี่ยมมีลูกศรชี้ขึ้น) ที่แถบล่าง')}${step(2,'เลื่อนลง แล้วเลือก <b>เพิ่มไปยังหน้าจอโฮม</b>')}${step(3,'แตะ <b>เพิ่ม</b> ไอคอน Next Station จะอยู่บนหน้าจอโฮม เปิดเต็มจอ')}</ol>`+
+    `<p class="is-note">ต้องใช้ Safari เท่านั้น ติดตั้งจาก Chrome บน iPhone ไม่ได้</p></section>`;
+  openModal('ติดตั้งแอป',`<div class="mh"><h2>ติดตั้งแอป</h2><button class="x" id="iclose" aria-label="ปิด">${ICON.close}</button></div>
+   <p class="msub">เปิดเต็มจอเหมือนแอปทั่วไป ใช้ได้แม้ไม่มีเน็ต</p>${isIOS?iphone+android:android+iphone}
    <button class="btn primary" id="idone">เข้าใจแล้ว</button>`);
   $('#idone').onclick=closeModal; $('#iclose').onclick=closeModal;
+  const go=$('#doinstall'); if(go)go.onclick=runInstall;
 }
 $('#install').innerHTML=ICON.install+'<span class="pct" aria-hidden="true"></span>'; $('#install').onclick=doInstall; showInstall();
 addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvt=e;showInstall();});
