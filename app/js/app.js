@@ -640,10 +640,14 @@ const LGROUPS=[['BTS',['BTS — รถไฟฟ้าบีทีเอส','BTS
 // opening and closing times, only as the operators' own pages state them (read 18 Dec 2026); where a page gives none, the card says so
 const OPEN0='เปิด 05:00 · ปิด 01:00';
 const BTSH={s:OPEN0,d:['ขบวนสุดท้ายจากสยาม 00:02 ไปได้ทุกสถานี','ขบวนสุดท้ายจากสยาม 00:15 ไปถึงสถานีปลายทาง']};
-const NOHRS={s:'ยังไม่มีเวลาเปิด–ปิด',d:['ยังไม่พบเวลาเปิด–ปิดบนเว็บไซต์ทางการ']};
+const TOTAL='24:00 เป็นกรอบเวลาให้บริการโดยรวม ขบวนแรกและขบวนสุดท้ายของแต่ละสถานีและทิศทางไม่เท่ากัน';
+const BLUEH={s:'เปิด 06:00 · ปิด 24:00',d:['เปิดทุกวัน 06:00 – 24:00',TOTAL]};
+const PURPH={s:'เปิด 05:30–06:00 · ปิด 24:00',d:['จันทร์–ศุกร์ 05:30 – 24:00','เสาร์–อาทิตย์และวันหยุดนักขัตฤกษ์ 06:00 – 24:00',TOTAL]};
+const GOLDH={s:'เปิด 06:00 · ปิด 24:00',d:['เปิดทุกวัน 06:00 – 24:00','ขบวนสุดท้ายจากคลองสานราว 23:35 ถ้าจะต่อ BTS สายสีเขียวให้ทันทุกสถานี']};
+const ARLH={s:'เปิด 05:30 · ปิด 24:00',d:['เปิดทุกวัน 05:30 – 24:00','เข้าสถานีได้ตั้งแต่ 05:10']};
 const STNH={s:OPEN0,d:[]};
 const REDH=last=>({s:`ราว 05:00 – ${last}`,d:['ขบวนแรกราว 05:00',`ขบวนสุดท้ายราว ${last}`,'อ่านจากตารางเดินรถ ไม่ใช่เวลาที่ประกาศ']});
-const HOURS={'1':BTSH,'2':BTSH,'3':NOHRS,'4':STNH,'5':STNH,'BL':NOHRS,'PP':NOHRS,'RN':REDH('23:45'),'RW':REDH('23:40'),'ARL':NOHRS,
+const HOURS={'1':BTSH,'2':BTSH,'3':GOLDH,'4':STNH,'5':STNH,'BL':BLUEH,'PP':PURPH,'RN':REDH('23:45'),'RW':REDH('23:40'),'ARL':ARLH,
   'BRT':{s:'06:00 – 23:40',d:['รถออกจากต้นทางทุกวัน 06:00 – 23:40','ความถี่ต่างกันระหว่างวันธรรมดากับวันหยุด']}};
 function openStations(){
   const lines=[['1',['1']],['2',['2']],['3',['3']],['BL',['BLl','BLw']],['PP',['PP']],['4',['4']],['5',['5','5b']],['RN',['RN']],['RW',['RW']],['ARL',['ARL']],['BRT',['BRT']]]
@@ -651,7 +655,7 @@ function openStations(){
   const total=new Set(lines.flatMap(([,ids])=>ids)).size;
   openModal('สถานีทั้งหมด',`<div class="mh"><h2>สถานีทั้งหมด</h2><button class="x" id="stclose" aria-label="ปิด">${ICON.close}</button></div>
   <input id="stq" class="stq" type="search" autocomplete="off" enterkeyhint="search" aria-label="ค้นหาในรายการสถานี" placeholder="ค้นหาชื่อ รหัส สี หรือสาย">
-  <p class="msub" id="stsum"></p><div id="stlist"></div><p class="msub hrs-note">เวลาเปิด–ปิดจากเว็บไซต์ผู้ให้บริการ ณ 18 ธ.ค. 2569 ตรวจประกาศล่าสุดก่อนเดินทาง</p>`);
+  <p class="msub" id="stsum"></p><div id="stlist"></div><p class="msub hrs-note">เวลาของ BTS สายสีเหลือง สายสีชมพู สายสีแดง และ BRT มาจากเว็บไซต์ผู้ให้บริการ ณ 18 ธ.ค. 2569 ส่วนสายสีน้ำเงิน สายสีม่วง สายสีทอง และแอร์พอร์ต เรล ลิงก์ มาจากข้อมูลที่รวบรวมจากสื่อภายนอก ยังไม่ได้ตรวจกับเว็บไซต์ทางการ ตรวจประกาศล่าสุดก่อนเดินทาง</p>`);
   const draw=()=>{
     const q=norm($('#stq').value);
     const out=lines.map(([l,ids])=>{
