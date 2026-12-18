@@ -27,16 +27,16 @@ button:active{transform:scale(.985)}
 .stq{display:block;width:100%;min-height:48px;margin:14px 0 0;padding:0 16px;border:1.5px solid var(--rule);border-radius:14px;background:var(--surface);color:var(--ink);font:inherit}
 .stq:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .stl{margin-top:10px;border:1.5px solid var(--rule);border-radius:14px}
-.stl summary{display:flex;align-items:center;gap:10px;min-height:56px;padding:8px 12px;cursor:pointer;list-style:none}
+.stl summary{display:flex;align-items:center;gap:12px;min-height:56px;padding:14px 14px;cursor:pointer;list-style:none}
 .stl summary::-webkit-details-marker{display:none}
 .stl summary>i{flex:none;width:8px;height:32px;border-radius:4px;background:var(--c)}
 .stl summary span{flex:1;font:600 15.5px/1.35 var(--display)}
-.stl small{display:block;font:400 12.5px/1.4 var(--text);color:var(--ink-2)}
+.stl small{display:block;margin-top:3px;font:400 12.5px/1.4 var(--text);color:var(--ink-2)}
 .stl summary b{font:600 14px/1.3 var(--display);white-space:nowrap}
 .stl summary .i{flex:none;width:18px;height:18px;transition:transform .2s}
 .stl[open] summary .i{transform:rotate(180deg)}
 .hrs-note{margin-top:12px}
-.stl .hrs{display:flex;gap:6px;align-items:center;margin-top:5px;font:600 12.5px/1.4 var(--text);color:var(--ink-2)}
+.stl .hrs{display:flex;gap:6px;align-items:center;margin-top:8px;font:600 12.5px/1.4 var(--text);color:var(--ink-2)}
 .stl .hrs .i{flex:none;width:13px;height:13px}
 .stl .hd{margin:0;padding:9px 12px 9px 28px;border-top:1px solid var(--rule);display:grid;gap:3px;font:400 13px/1.5 var(--text);color:var(--ink-2)}
 .stl .hd li{position:relative;list-style:none}
