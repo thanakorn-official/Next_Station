@@ -29,6 +29,7 @@ const ICON={
   fit:svg('<path d="M4 9V5h4M20 9V5h-4M4 15v4h4M20 15v4h-4"/>'),
   arrow:svg('<path d="M5 12h14m-5-5 5 5-5 5"/>'),
   table:svg('<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 9.5v10"/>'),
+  clock:svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>'),
   train:svg('<rect x="5" y="3.5" width="14" height="14" rx="3.5"/><path d="M5 11h14M8.5 21l2-3.5M15.5 21l-2-3.5"/><circle cx="8.8" cy="14.3" r=".6"/><circle cx="15.2" cy="14.3" r=".6"/>'),
   pinpt:svg('<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'),
   coins:svg('<ellipse cx="9.5" cy="7" rx="5.5" ry="2.5"/><path d="M4 7v4c0 1.4 2.5 2.5 5.5 2.5S15 12.4 15 11V7"/><path d="M4 11v4c0 1.4 2.5 2.5 5.5 2.5M9 15.5h0"/><ellipse cx="15" cy="15" rx="5" ry="2.3"/><path d="M10 15v3c0 1.3 2.2 2.3 5 2.3s5-1 5-2.3v-3"/>'),

@@ -78,13 +78,15 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   // the menu's station list, and the time card above the coupon
   await trip(p, 'YL01', 'PK22');
   ok(await p.evaluate(() => { const s = document.querySelector('.sum'), d = document.querySelector('.deal'); return !!(s.compareDocumentPosition(d) & 4); }) && /\d+ สถานี/.test(await text(p, '.sum')), 'time and station count sit above the coupon', await text(p, '.sum'));
-  await p.evaluate(() => document.querySelector('#aboutbtn').click()); await p.waitForTimeout(400);
-  await p.click('#stopen'); await p.waitForTimeout(400);
+  await p.evaluate(() => { document.querySelector('#menubtn').click(); }); await p.waitForTimeout(450);
+  ok(await p.evaluate(() => { const o = [...document.querySelectorAll('#mitems > *')].filter(x => !x.classList.contains('off') && !x.hidden).map(x => x.id); return o.indexOf('stbtn') === o.indexOf('aboutbtn') + 1; }), 'the station list has its own menu button, after About');
+  await p.evaluate(() => document.querySelector('#stbtn').click()); await p.waitForTimeout(400);
   await p.click('.stl summary'); await p.waitForTimeout(250);
   ok((await p.$$('.stl')).length === 11 && (await text(p, '.stl[open]')).includes('คูคต'), 'the station list names every line and its stations', (await text(p, '.stl[open] summary')));
-  ok((await text(p, '.stl summary')).includes('สายสีเขียว (สุขุมวิท)') && !(await text(p, '#stlist')).includes('MRT สาย'), 'lines are named by colour, the operator only as small text', (await text(p, '.stl summary')));
+  ok((await text(p, '.stl[open] summary .hrs')).includes('05:00') && (await text(p, '.stl[open] summary .hrs')).includes('01:00'), 'a line card shows its opening and closing times', await text(p, '.stl[open] summary .hrs'));
+  ok((await text(p, '.stl summary')).includes('สายสุขุมวิท') && (await text(p, '#stlist')).includes('MRT — รถไฟฟ้ามหานคร') && (await text(p, '#stlist')).includes('สายเฉลิมรัชมงคล') && (await text(p, '#stlist')).includes('สายสีน้ำเงิน') && !(await text(p, '#stlist')).includes('MRT สาย'), 'lines are grouped by operator, the official name first, the colour as sub text', (await text(p, '.stl summary')));
   await p.fill('#stq', 'แดง'); await p.waitForTimeout(250);
-  const hit = await p.$$eval('.stl', xs => xs.map(x => x.innerText.replace(/\s+/g, ' ').slice(0, 24)));
+  const hit = await p.$$eval('.stl', xs => xs.map(x => x.innerText.replace(/\s+/g, ' ').slice(0, 40)));
   ok(hit.some(h => h.includes('สายสีแดงเข้ม')) && hit.some(h => h.includes('สายสีแดงอ่อน')), 'the station list can be searched, by colour too', hit.join(' | '));
   await p.fill('#stq', 'หมอชิต'); await p.waitForTimeout(250);
   ok((await p.$$('.stl')).length >= 1 && (await text(p, '#stsum')).includes('พบ'), 'and by station name', await text(p, '#stsum'));
