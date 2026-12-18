@@ -116,8 +116,6 @@ button:active{transform:scale(.985)}
 .mitems.swap>*{animation:menu-pop .26s var(--ease) both}
 @keyframes menu-pop{from{opacity:0;translate:0 -14px;scale:.85}}
 #setbtn[aria-pressed=true]{background:var(--ink);color:var(--surface)}
-#langbtn{cursor:not-allowed;box-shadow:4px 4px #0006;border-color:#0006}
-#langbtn>.i{opacity:.45}
 .rbtn{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;padding:0;border:2px solid var(--ink);border-radius:50%;background:var(--surface);color:var(--ink);box-shadow:4px 4px var(--ink);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .rbtn:active{box-shadow:0 0 var(--ink);transform:translate(3px,3px)}
 .rbtn:focus-visible{outline:3px solid var(--focus);outline-offset:4px}
