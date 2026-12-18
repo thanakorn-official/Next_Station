@@ -18,9 +18,20 @@ async function computePlan(){
   // Preview the announced 2027 policy before its start date; the fare card labels this as a preview.
   const fareDate=today()<'2027-01-01'?'2027-01-01':today();
   const pref={...PREF,cards:chosen(),today:fareDate};   // the date decides the common fare (2027) and where a bank card works
-  try{PLAN=IS_TAURI?await window.__TAURI__.core.invoke('plan',{a:A.id,b:B.id,pref}):CORE.plan(A.id,B.id,pref);}
+  if(!VIA.length)try{PLAN=IS_TAURI?await window.__TAURI__.core.invoke('plan',{a:A.id,b:B.id,pref}):CORE.plan(A.id,B.id,pref);}
   catch(e){console.error(e);PLAN=null;}
   // the ways to go (worked out here in the app too): the shortest is shown until another is chosen
+  MULTI=null;
+  if(VIA.length){
+    const S=STOPS.filter(Boolean), legs=[];
+    for(let i=1;i<S.length;i++){const o=CORE.options(S[i-1].id,S[i].id,pref)[0]; if(!o){legs.length=0;break;} legs.push({a:S[i-1],b:S[i],...o});}
+    if(!legs.length){PLAN=null;ALTS=[];return;}
+    const missing=legs.some(l=>l.price.total==null), total=missing?null:legs.reduce((n,l)=>n+l.price.total,0);
+    const sum=k=>legs.reduce((n,l)=>n+((l.fare.total&&l.fare.total[k])||0),0);
+    MULTI={legs,total,missing,mins:sum('mins'),stops:legs.reduce((n,l)=>n+(l.fare.total&&l.fare.total.stops||l.route.legs.filter(x=>!x.walk).reduce((m,x)=>m+x.stops.length-1,0)),0)};
+    PLAN={fare:{kind:'multi',total:{}},route:{legs:legs.flatMap(l=>l.route.legs)},price:{total}};
+    ALTS=[]; altKey=''; return;
+  }
   const key=`${A.id}>${B.id}`; if(key!==altKey){altKey=key;altSel=0;}
   ALTS=PLAN?CORE.options(A.id,B.id,pref):[];
   if(altSel>=ALTS.length)altSel=0;
@@ -71,7 +82,17 @@ const cardsShort=()=>CARDS.filter(c=>chosen()[c.id]).map(c=>c.short).join(' + ')
 // run when the phone has nothing else to do
 const idle=window.requestIdleCallback?(f,o)=>window.requestIdleCallback(f,o):f=>setTimeout(f,400), unidle=id=>(window.cancelIdleCallback||clearTimeout)(id);
 /* ---------- state ---------- */
-let A=null,B=null,expanded=false,ready=false;
+let A=null,B=null,VIA=[],expanded=false,ready=false;
+// the trip is a list of stops read from top to bottom (empty rows are stops still to choose); A is the first chosen
+// stop, B the last, VIA those between. Everything else reads A, B and VIA, which sync() keeps up to date.
+let STOPS=[null,null];
+const MAXSTOPS=6;
+function sync(){const S=STOPS.filter(Boolean);A=S[0]||null;B=S.length>1?S[S.length-1]:null;VIA=S.slice(1,-1);}
+function setStops(l){STOPS=[...l];while(STOPS.length<2)STOPS.push(null);sync();}
+const slotName=(i,n=STOPS.length)=>i===0?'A':i===n-1?'B':'V'+i;
+const slotIdx=sl=>sl==='A'?0:sl==='B'?STOPS.length-1:+String(sl).slice(1);
+const tripKey=()=>A&&B?[A,...VIA,B].map(x=>x.id).join('>'):'';
+let MULTI=null;   // the legs of a trip with stops between, worked out one after another
 
 /* ---------- map picture: loading, failed, light/dark ---------- */
 const base=$('#base'), mapmsg=$('#mapmsg'); let mapTimer=0;
@@ -221,18 +242,38 @@ function tap(cx,cy){
 }
 function pick(st,slot){
   if(!wide())setFolded(true);   // phones: the card stays down while stations are picked, so the map and the route show
-  if(slot==='A'){A=st; if(B&&B.id===A.id)B=null;}
-  else if(slot==='B'){B=st; if(A&&A.id===B.id)A=null;}
-  else if(!A)A=st; else if(!B){ if(st.id===A.id)return Promise.resolve(); B=st; } else {A=st;B=null;}
+  let i;
+  if(slot==null){i=STOPS.indexOf(null); if(i<0){setStops([st]);i=-1;}}   // every row full: a tap on the map starts a new trip
+  else i=slotIdx(slot);
+  if(i>=0){
+    const pv=STOPS[i-1], nx=STOPS[i+1];
+    if(slot==null&&((pv&&pv.id===st.id)||(nx&&nx.id===st.id)))return Promise.resolve();
+    STOPS[i]=st;
+    if(slot!=null){if(pv&&pv.id===st.id)STOPS[i-1]=null;else if(nx&&nx.id===st.id)STOPS[i+1]=null;}   // the same station twice in a row: the old row empties
+    sync();
+  }
   const both=!!(A&&B); if(expanded){expanded=false;discardUiBack('details');}if(both&&!folded)pushUiBack('sheet');
   return render().then(()=>{if(both)fitRoute();});
 }
+// take a row away (the last two rows stay, empty)
+function dropRow(i){if(STOPS.length>2)STOPS.splice(i,1);else STOPS[i]=null;sync();expanded=false;}
+function moveStop(from,to,focus){
+  if(from===to||to<0||to>=STOPS.length)return;
+  const [x]=STOPS.splice(from,1);STOPS.splice(to,0,x);sync();expanded=false;
+  render().then(()=>{if(A&&B)fitRoute();if(focus){const g=$(`#bar .grip[data-i="${to}"]`);if(g)g.focus();}});
+}
+function addStop(){
+  if(STOPS.length>=MAXSTOPS)return;
+  if(!wide())setFolded(true);
+  STOPS.push(null);sync();expanded=false;
+  render();   // the new row waits, marked as next: a tap on the map fills it, or a tap on the row opens search
+}
 
 /* ---------- route on the map + pins ---------- */
-let pins=[]; const pinAt={A:null,B:null};
+let pins=[]; const pinAt={};
 let lastRouteKey='';
 function drawRoute(){
-  const svgEl=$('#rsvg'); svgEl.innerHTML=''; const RT=PLAN?PLAN.route:null,key=RT&&A&&B?`${A.id}>${B.id}`:'';
+  const svgEl=$('#rsvg'); svgEl.innerHTML=''; const RT=PLAN?PLAN.route:null,key=RT&&A&&B?tripKey():'';
   const fresh=!!key&&key!==lastRouteKey;lastRouteKey=key;if(!RT)return;
   const NS='http://www.w3.org/2000/svg', el=(t,a,st)=>{const e=document.createElementNS(NS,t);for(const k in a)e.setAttribute(k,a[k]);if(st)e.style.stroke=st;svgEl.appendChild(e);return e;};
   el('rect',{x:0,y:0,width:W,height:W,class:'dim'});
@@ -271,35 +312,66 @@ function fitRoute(){
 function fitAll(){fitBox(80,40,W-80,W-40,1);}
 function drawPins(){
   pins.forEach(p=>p.remove()); pins=[];
-  for(const[k,st]of[['A',A],['B',B]]){
-    const was=pinAt[k]; pinAt[k]=st&&st.id; if(!st)continue; const[x,y]=CO[st.id];
-    const pin=document.createElement('div');pin.className='pin '+k.toLowerCase()+(was!==st.id&&ready?' new':'');pin.style.cssText=`left:${x*W}px;top:${y*W}px`;
-    pin.innerHTML=`<span class="lbl">${sn(st)}<button class="pin-x" aria-label="เอาหมุด${k==='A'?'ต้นทาง':'ปลายทาง'}ออก">${ICON.close}</button></span><span class="tear"></span><i>${k}</i>`;
+  const filled=STOPS.map((st,i)=>[st,i]).filter(([st])=>st), last=filled.length-1, seen={};
+  filled.forEach(([st,i],n)=>{
+    const k=n===0?'A':n===last&&last>0?'B':String(n), was=pinAt[st.id+'/'+k]; seen[st.id+'/'+k]=1;
+    const[x,y]=CO[st.id];
+    const pin=document.createElement('div');pin.className='pin '+(k==='A'?'a':k==='B'?'b':'v')+(!was&&ready?' new':'');pin.style.cssText=`left:${x*W}px;top:${y*W}px`;
+    const what=k==='A'?'ต้นทาง':k==='B'?'ปลายทาง':'จุดแวะ';
+    pin.innerHTML=`<span class="lbl">${sn(st)}<button class="pin-x" aria-label="เอาหมุด${what}ออก">${ICON.close}</button></span><span class="tear"></span><i>${k}</i>`;
     const x1=pin.querySelector('.pin-x'); x1.addEventListener('pointerdown',e=>e.stopPropagation());
-    x1.onclick=e=>{e.stopPropagation();if(k==='A')A=null;else B=null;expanded=false;render();};
+    x1.onclick=e=>{e.stopPropagation();dropRow(i);render();};
     world.append(pin);pins.push(pin);
-  }
+  });
+  for(const k in pinAt)delete pinAt[k]; Object.assign(pinAt,seen);
 }
 
 /* ---------- top card ---------- */
 function renderBar(){
-  const next=!A?'A':(!B?'B':null);
-  const row=(k,st)=>{const nm=k==='A'?'ต้นทาง':'ปลายทาง';
-    return`<div class="row${next===k?' next':''}" data-slot="${k}"><span class="mk ${k.toLowerCase()}"${st&&k==='B'?` style="--mkc:${PAL[st.lines[0]].ring}"`:''}></span><button class="tx"><span class="rl">${nm}</span>`+
-      (st?`<span class="nmr"><span class="nm">${sn(st)}</span>${code(st.id)}</span></button><button class="x" data-clr="${k}" aria-label="ล้าง${nm}">${ICON.close}</button>`
-         :`<span class="nm ph">${next===k?'แตะสถานีบนแผนที่':'ยังไม่ได้เลือก'}</span></button>`)+`</div>`;};
+  const n=STOPS.length, nextI=STOPS.indexOf(null), filled=STOPS.filter(Boolean).length, grips=filled>=2||n>2;
+  const GRIP='<svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14M5 12h14M5 16h14"/></svg>';
+  const row=(i,st)=>{const sl=slotName(i,n), k=i===0?'a':i===n-1?'b':'v', nm=i===0?L2('ต้นทาง','Start'):i===n-1?L2('ปลายทาง','Destination'):L2(`จุดแวะที่ ${i}`,`Stop ${i}`);
+    return`<div class="row${nextI===i?' next':''}" data-slot="${sl}" data-i="${i}"><span class="mk ${k}"${st&&k==='b'?` style="--mkc:${PAL[st.lines[0]].ring}"`:''}></span><button class="tx"><span class="rl">${nm}</span>`+
+      (st?`<span class="nmr"><span class="nm">${sn(st)}</span>${code(st.id)}</span></button><button class="x" data-clr="${sl}" aria-label="${L2('ล้าง','Clear')} ${nm}">${ICON.close}</button>`
+         :`<span class="nm ph">${nextI===i?'แตะสถานีบนแผนที่':'ยังไม่ได้เลือก'}</span></button>${n>2?`<button class="x" data-clr="${sl}" aria-label="${L2('เอาแถวนี้ออก','Remove this row')}">${ICON.close}</button>`:''}`)+
+      (grips?`<button class="grip" data-i="${i}" aria-label="${L2('ลากเพื่อเรียงลำดับ หรือกดลูกศรขึ้นลง','Hold and drag to reorder, or use the arrow keys')}" title="${L2('กดค้างแล้วลาก','Hold and drag')}">${GRIP}</button>`:'')+`</div>`;};
   const bar=$('#bar');
-  bar.innerHTML=`<div class="rows">${row('A',A)}${row('B',B)}</div>`;
-  // swap, and clear both; a page from an older cache may not have these buttons, so they are optional
-  const sw=$('#swap'); if(sw){sw.hidden=!(A&&B); sw.innerHTML=ICON.swap; sw.onclick=()=>{if(!wide())setFolded(true);[A,B]=[B,A];render();};}
-  const ca=$('#clrall'); if(ca){ca.hidden=!(A||B); ca.innerHTML=ICON.close; ca.onclick=()=>{A=B=null;expanded=false;if(uiBackStack.at(-1)==='details')discardUiBack('details');discardUiBack('sheet');render().then(()=>{const f=$('#bar .tx');if(f)f.focus();});};}
+  bar.innerHTML=`<div class="rows">${STOPS.map((st,i)=>row(i,st)).join('')}</div>`;
+  // add a stop, and clear everything; a page from an older cache may not have these buttons, so they are optional
+  const ad=$('#addstop'); if(ad){ad.hidden=!(A&&B)||n>=MAXSTOPS; ad.innerHTML=ICON.plus; ad.onclick=addStop;}
+  const ca=$('#clrall'); if(ca){ca.hidden=!(A||B); ca.innerHTML=ICON.close; ca.onclick=()=>{setStops([]);expanded=false;if(uiBackStack.at(-1)==='details')discardUiBack('details');discardUiBack('sheet');render().then(()=>{const f=$('#bar .tx');if(f)f.focus();});};}
   bar.querySelectorAll('.row').forEach(r=>r.onclick=e=>{
-    const c=e.target.closest('[data-clr]'); if(c){if(c.dataset.clr==='A')A=null;else B=null; expanded=false; render(); return;}
+    const c=e.target.closest('[data-clr]'); if(c){dropRow(slotIdx(c.dataset.clr)); render(); return;}
     openSearch(r.dataset.slot);
   });
+  wireGrips(bar);
   $('#top').classList.toggle('compact',!!(A&&B));
   $('#prefbtn').innerHTML=ICON.card;
   $('#prefbtn').setAttribute('aria-label',`บัตรของฉัน: ${who()[1]}, ${cardsShort()}`); $('#prefbtn').title=`${who()[2]} ${cardsShort()}`;
+}
+// the three-bar handle: hold it (a touch waits a moment, a mouse starts at once), drag the row up or down, let go
+function wireGrips(bar){
+  bar.querySelectorAll('.grip').forEach(g=>{
+    const i0=+g.dataset.i;
+    g.addEventListener('click',e=>e.stopPropagation());
+    g.addEventListener('keydown',e=>{if(e.key==='ArrowUp'||e.key==='ArrowDown'){e.preventDefault();e.stopPropagation();moveStop(i0,i0+(e.key==='ArrowUp'?-1:1),true);}});
+    g.addEventListener('pointerdown',e=>{
+      e.stopPropagation(); if(e.button>0)return;
+      const rows=[...bar.querySelectorAll('.row')], row=rows[i0], h=row.offsetHeight, y0=e.clientY; let on=false, to=i0, tmr=0;
+      const start=()=>{on=true;row.classList.add('lift');bar.classList.add('sorting');if(navigator.vibrate)try{navigator.vibrate(8);}catch(_){}};
+      if(e.pointerType==='mouse')start(); else tmr=setTimeout(start,220);
+      const off=()=>{clearTimeout(tmr);removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);};
+      const mv=ev=>{
+        if(!on){if(Math.abs(ev.clientY-y0)>10)off();return;}
+        ev.preventDefault(); const dy=ev.clientY-y0;
+        row.style.transform=`translateY(${dy}px)`;
+        to=Math.max(0,Math.min(rows.length-1,Math.round(i0+dy/h)));
+        rows.forEach((r,k)=>{if(k===i0)return;r.style.transform=(i0<to&&k>i0&&k<=to)?`translateY(${-h}px)`:(i0>to&&k<i0&&k>=to)?`translateY(${h}px)`:'';});
+      };
+      const up=()=>{off(); if(!on)return; rows.forEach(r=>{r.style.transform='';}); row.classList.remove('lift'); bar.classList.remove('sorting'); moveStop(i0,to,false);};
+      addEventListener('pointermove',mv,{passive:false}); addEventListener('pointerup',up); addEventListener('pointercancel',up);
+    });
+  });
 }
 
 /* ---------- bottom sheet ---------- */
@@ -307,7 +379,7 @@ const coarse=window.matchMedia?matchMedia('(pointer: coarse)').matches:true;
 function recent(){try{return JSON.parse(localStorage.getItem('recent-trips')||'[]').filter(([a,b])=>ST[a]&&ST[b]);}catch(e){return[];}}
 function pushRecent(a,b){const r=recent().filter(([x,y])=>!(x===a&&y===b));r.unshift([a,b]);try{localStorage.setItem('recent-trips',JSON.stringify(r.slice(0,6)));}catch(e){}}
 const recentHtml=n=>{const R=recent().slice(0,n);return R.length?`<div class="recent">${R.map(([a,b])=>`<button class="rt" data-a="${a}" data-b="${b}"><span>${sn(ST[a])}</span>${ICON.arrow}<span>${sn(ST[b])}</span></button>`).join('')}</div>`:'';};
-function wireRecent(root,after){root.querySelectorAll('.rt').forEach(b=>b.onclick=()=>{A=ST[b.dataset.a];B=ST[b.dataset.b];expanded=false;if(after)after();render().then(fitRoute);});}
+function wireRecent(root,after){root.querySelectorAll('.rt').forEach(b=>b.onclick=()=>{setStops([ST[b.dataset.a],ST[b.dataset.b]]);expanded=false;if(after)after();render().then(fitRoute);});}
 
 function guideHtml(){
   const next=!A?'A':'B';
@@ -355,6 +427,14 @@ function stripHtml(rt,pf){
 }
 // the fare for each kind of passenger, one row of three
 const TYPES=[['บุคคลทั่วไป','adult'],['นักเรียน / นักศึกษา','student'],['ผู้สูงอายุ','senior']];
+// a trip with stops: one card per leg, from the top row down, each priced on its own, and the total above them
+function multiHtml(){
+  const M=MULTI, n=M.legs.length;
+  const chips=l=>[...new Set(l.route.legs.filter(x=>!x.walk).map(x=>x.line))].map(k=>`<i class="mt-l" style="background:${PAL[k].ring}"></i>`).join('');
+  return`<div class="mt"><div class="mt-total"><span class="mt-ic">${ICON.train}</span><div><b>${M.total!=null?`${M.total} ${L2('บาท','baht')}`:L2('ยังไม่มีราคาครบ','Some prices are missing')}</b><small>${L2(`รวม ${n} ช่วง`,`${n} legs in total`)} · ${L2('ราว','about')} ${M.mins} ${L2('นาที','min')} · ${M.stops} ${L2('สถานี','stations')}</small></div></div>
+  <ol class="mt-legs">${M.legs.map((l,i)=>`<li><details class="mt-leg"><summary><span class="mt-n">${i+1}</span><span class="mt-r"><b>${sn(l.a)} <em>→</em> ${sn(l.b)}</b><span class="mt-c">${chips(l)}<small>${l.fare.total&&l.fare.total.mins!=null?`${L2('ราว','about')} ${l.fare.total.mins} ${L2('นาที','min')}`:''}</small></span></span><span class="mt-p">${l.price.total!=null?`<b>${l.price.total}</b> ${L2('บาท','baht')}`:'—'}</span>${ICON.chev}</summary>${stripHtml(l.route,l.price.total!=null?l.price:null)}</details></li>`).join('')}</ol>
+  <p class="mt-note">${ICON.info}<span>${L2('แต่ละช่วงคิดราคาแยกกันตามบัตรที่เลือก ไม่รวมส่วนลดค่าโดยสารร่วม','Each leg is priced on its own with your chosen cards, without the common-fare discount')}</span></p></div>`;
+}
 let howOpen=false;
 function renderSheet(fresh){
   const body=$('#sbody'), grab=$('#grab');
@@ -362,12 +442,13 @@ function renderSheet(fresh){
   
   if(!(A&&B)){
     body.innerHTML=guideHtml();
-    $('#srch').onclick=()=>openSearch(!A?'A':'B'); return;
+    $('#srch').onclick=()=>openSearch(slotName(Math.max(0,STOPS.indexOf(null)))); return;
   }
   if(!PLAN){   // only if the calculation itself failed (the Rust core in the app, or a bug)
     body.innerHTML=`<div class="warnbox">คำนวณค่าโดยสารไม่สำเร็จ <button class="link" id="retry">ลองอีกครั้ง</button></div>`;
     $('#retry').onclick=()=>render(); return;
   }
+  if(MULTI){body.innerHTML=multiHtml();return;}
   const r=PLAN.fare, rt=PLAN.route, pf=PLAN.price, t=r.total||{}, missing=r.kind==='missing';
   const walkOnly=(r.kind==='cross'&&r.legs.every(l=>l.from===l.to))   // e.g. Mo Chit <-> Chatuchak Park
     ||(r.kind==='direct'&&t.adult===0&&t.stops===0&&!!rt&&rt.legs.every(l=>l.walk));   // one station on two BTS lines, e.g. Krung Thon Buri
@@ -468,7 +549,7 @@ function renderFold(){
   f.setAttribute('aria-expanded',String(!folded));
   const gb=$('#grab'); gb.setAttribute('aria-expanded',String(!folded)); gb.setAttribute('aria-label',folded?'แสดงการ์ด':'ย่อการ์ด');
   f.setAttribute('aria-label',(folded?'แสดง':'ย่อ')+'การ์ดค่าโดยสาร');
-  f.innerHTML=`<span class="ft">${folded&&both?`${sn(A)} ถึง ${sn(B)}`:'ค่าโดยสาร'}</span>${folded&&price!=null?`<span class="fp">${price} บาท</span>`:''}${ICON.chev}`;
+  f.innerHTML=`<span class="ft">${folded&&both?`${sn(A)} ${VIA.length?`+${VIA.length} → `:'ถึง '}${sn(B)}`:'ค่าโดยสาร'}</span>${folded&&price!=null?`<span class="fp">${price} บาท</span>`:''}${ICON.chev}`;
 }
 function setFolded(v,fromPop=false){if(folded===v)return;if(v&&expanded){expanded=false;if(!fromPop)discardUiBack('details');}
   if(v&&!fromPop&&uiBackStack.at(-1)==='details')discardUiBack('details');if(v&&!fromPop)discardUiBack('sheet');if(!v&&A&&B)pushUiBack('sheet');folded=v;try{localStorage.setItem('sheet-folded',v?'1':'0');}catch(e){}slideSheet(renderFold);layout();}
@@ -484,11 +565,11 @@ grab.addEventListener('pointerup',e=>{if(gy==null)return;const dy=e.clientY-gy;g
 grab.addEventListener('click',e=>{if(e.detail===0)grabTap();});   // keyboard
 function grabTap(){setFolded(!folded);}   // tap: fold or unfold
 
-function save(){if(!ready)return;try{sessionStorage.setItem('fare-state',JSON.stringify({A:A&&A.id,B:B&&B.id,x:expanded,v:[s,tx,ty]}));}catch(e){}}
+function save(){if(!ready)return;try{sessionStorage.setItem('fare-state',JSON.stringify({S:STOPS.map(x=>x&&x.id),x:expanded,v:[s,tx,ty]}));}catch(e){}}
 // the address shows the trip, so it can be bookmarked or shared: index.html?from=N8&to=BL26
 function syncUrl(){
   if(!ready||IS_TAURI)return;
-  const q=A&&B?`?from=${A.id}&to=${B.id}`:A?`?from=${A.id}`:'';
+  const q=A&&B?`?from=${A.id}${VIA.length?`&via=${VIA.map(x=>x.id).join(',')}`:''}&to=${B.id}`:A?`?from=${A.id}`:'';
   if(location.search!==q)try{history.replaceState(history.state,'',q||location.pathname);}catch(e){}
 }
 // tell screen readers what just changed
@@ -496,7 +577,7 @@ let said='';
 function announce(){
   let m='';
   if(A&&B){const pf=PLAN&&PLAN.price;
-    m=`${sn(A)} ไป ${sn(B)} `+(!PLAN?'คำนวณค่าโดยสารไม่สำเร็จ':PLAN.fare.kind==='missing'?'ยังไม่มีข้อมูลราคา':pf&&pf.total!=null?`ค่าโดยสาร ${pf.total} บาท`:'บัตรที่เลือกใช้กับเส้นทางนี้ไม่ได้');}
+    m=`${sn(A)} ${VIA.map(x=>sn(x)+' ').join('')}ไป ${sn(B)} `+(!PLAN?'คำนวณค่าโดยสารไม่สำเร็จ':PLAN.fare.kind==='missing'?'ยังไม่มีข้อมูลราคา':pf&&pf.total!=null?`ค่าโดยสาร ${pf.total} บาท`:'บัตรที่เลือกใช้กับเส้นทางนี้ไม่ได้');}
   else if(A)m=`ต้นทาง ${sn(A)} ต่อไปเลือกสถานีปลายทาง`;
   else if(B)m=`ปลายทาง ${sn(B)} ต่อไปเลือกสถานีต้นทาง`;
   if(m!==said){said=m;$('#live').textContent=m;}
@@ -504,8 +585,8 @@ function announce(){
 let renderSeq=0, lastTrip='',renderedOnce=false;
 async function render(){
   const v=++renderSeq; await computePlan(); if(v!==renderSeq)return;
-  const trip=A&&B?A.id+'>'+B.id:'';
-  if(trip&&PLAN)pushRecent(A.id,B.id);
+  const trip=tripKey();
+  if(trip&&PLAN&&!VIA.length)pushRecent(A.id,B.id);
   drawRoute();drawPins();renderBar();renderAlts();const fresh=ready&&trip!==lastTrip;
   if(renderedOnce)slideSheet(()=>renderSheet(fresh));else renderSheet(fresh);renderedOnce=true;
   lastTrip=trip;save();syncUrl();announce();layout();
@@ -527,7 +608,7 @@ function openSearch(sl){
   clearTimeout(searchCloseTimer);SR.classList.remove('closing');SR.setAttribute('aria-hidden','false');
   slot=sl; if(!SR.classList.contains('open'))searchFrom=document.activeElement;
   SR.classList.add('open'); setInert(true); $('#sq').value='';
-  $('#slabel').textContent=sl==='B'?'เลือกสถานีปลายทาง (ที่จะลง)':'เลือกสถานีต้นทาง (ที่จะขึ้นรถ)';
+  $('#slabel').textContent=sl==='B'?'เลือกสถานีปลายทาง (ที่จะลง)':sl==='A'?'เลือกสถานีต้นทาง (ที่จะขึ้นรถ)':'เลือกสถานีที่จะแวะ';
   fill(''); setTimeout(()=>$('#sq').focus(),50);
 }
 function closeSearch(back=true,fromPop=false){
@@ -967,11 +1048,12 @@ homeView();
 let restored=false;
 try{ // after a reload: same stations, same view
   const sv=JSON.parse(sessionStorage.getItem('fare-state')||'null');
-  if(sv){A=ST[sv.A]||null;B=ST[sv.B]||null;expanded=!!sv.x;if(sv.v){s=sv.v[0];tx=sv.v[1];ty=sv.v[2];apply();restored=true;}}
+  if(sv){setStops((sv.S||[sv.A,sv.B]).map(i=>ST[i]||null));expanded=!!sv.x;if(sv.v){s=sv.v[0];tx=sv.v[1];ty=sv.v[2];apply();restored=true;}}
 }catch(e){}
 { // a link like ?from=N8&to=BL26 opens that trip
   const q=new URLSearchParams(location.search), qa=ST[(q.get('from')||'').toUpperCase()]||null, qb=ST[(q.get('to')||'').toUpperCase()]||null;
-  if((qa||qb)&&!(A===qa&&B===(qb===qa?null:qb))){A=qa;B=qb===qa?null:qb;expanded=false;restored=false;}
+  const qv=(q.get('via')||'').split(',').map(x=>ST[x.trim().toUpperCase()]).filter(Boolean).slice(0,MAXSTOPS-2), want=qa&&qb&&qa!==qb?[qa,...qv,qb]:[qa,qb===qa?null:qb];
+  if((qa||qb)&&want.map(x=>x&&x.id).join()!==STOPS.map(x=>x&&x.id).join()){setStops(want);expanded=false;restored=false;}
 }
 ready=true; const firstRender=render(); firstRender.then(()=>{if(!restored){if(A&&B)fitRoute();else if(A||B){const st=A||B;centerOn(CO[st.id][0]*W,CO[st.id][1]*W,0.8);}else homeView();}if(A&&B&&!folded)pushUiBack('sheet');});
 /* the opening animation lifts once the first view is drawn and the map picture has arrived (or after 6 s, whatever happens) */
@@ -981,5 +1063,5 @@ ready=true; const firstRender=render(); firstRender.then(()=>{if(!restored){if(A
   Promise.race([Promise.all([mapIn,firstRender]),new Promise(r=>setTimeout(r,6000))])
     .then(()=>setTimeout(()=>{sp.classList.add('out');setTimeout(()=>sp.remove(),500);},Math.max(0,minT-performance.now())));})();
 if(!IS_TAURI && 'serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').then(r=>UI.swReload(r)).catch(()=>{});
-window.__app={setPref:(w,c)=>{PREF.who=w;if(c)Object.assign(PREF.cards,c);savePref();return render();},pick:id=>pick(ST[id]),state:()=>({A,B,s,tx,ty}),tap,
-  clear:()=>{A=B=null;expanded=false;return render();},setTheme:t=>theme.set(t),zoomTo:(x,y,z)=>centerOn(x,y,z),isTauri:IS_TAURI};
+window.__app={setPref:(w,c)=>{PREF.who=w;if(c)Object.assign(PREF.cards,c);savePref();return render();},pick:(id,sl)=>pick(ST[id],sl),state:()=>({A,B,VIA,s,tx,ty}),tap,
+  clear:()=>{setStops([]);expanded=false;return render();},setTheme:t=>theme.set(t),zoomTo:(x,y,z)=>centerOn(x,y,z),isTauri:IS_TAURI};

@@ -118,8 +118,18 @@ const trip = async (p, a, z) => { await p.evaluate(([a, z]) => { window.__app.cl
   await p.click('#idone2'); await p.waitForTimeout(250);
 
   // swap, clear, recent trips
-  await p.click('#swap'); await p.waitForTimeout(300); await up(p);
-  ok(JSON.stringify(await state(p)).includes('"A":"BL10","B":"E1"'), 'swap button swaps origin and destination');
+  ok(await p.isVisible('#addstop') && await p.isVisible('.row .grip'), 'the + button and the three-bar handles show once both stations are chosen');
+  const oldB = await p.evaluate(() => window.__app.state().B.id);
+  await p.click('#addstop'); await p.waitForTimeout(500);
+  ok((await p.$$('.row')).length === 3 && !(await p.isVisible('#sl')), 'the + button adds a row without opening the search');
+  await p.evaluate(() => window.__app.pick('CEN')); await p.waitForTimeout(700);
+  const via = () => p.evaluate(() => window.__app.state().VIA.map(x => x.id).join());
+  ok(await via() === oldB && (await state(p)).B === 'CEN', 'the new row takes the next station picked and becomes the destination, the old destination is now a stop', await via());
+  await up(p);
+  ok((await p.$$('.mt-leg')).length === 2 && (await text(p, '.mt-total')).includes('บาท'), 'a trip with a stop shows one card per leg and a total');
+  await p.focus('.row[data-i="1"] .grip'); await p.keyboard.press('ArrowUp'); await p.waitForTimeout(700);
+  ok((await state(p)).A === oldB, 'the arrow keys on the handle move a row up, and the trip follows the new order');
+  await trip(p, 'BL10', 'E1');
   await p.click('[data-clr=A]'); await p.click('[data-clr=B]'); await p.waitForTimeout(300);
   ok((await state(p)).A === null && !(await p.isVisible('#sheet')), 'clearing both hides the sheet again');
   await p.click('.row[data-slot=A] .tx'); await p.waitForTimeout(300);

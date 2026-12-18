@@ -781,3 +781,38 @@ button:active{transform:scale(.985)}
 .rt2 small{grid-column:2;font-size:10.5px;line-height:1.4;color:var(--ink-2)}
 .rt2.bad{border-color:#d6454566}
 .rt2.bad .i{color:#d64545}
+
+/* trips with stops: the three-bar handle, rows that sort, stop pins, one card per leg */
+.row .grip{flex:none;display:grid;place-items:center;width:44px;height:44px;margin-right:-2px;border:0;border-radius:10px;background:none;color:var(--ink-2);cursor:grab;touch-action:none}
+.row .grip .i{width:22px;height:22px;stroke-width:2.2}
+.row .grip:focus-visible{outline:3px solid var(--focus)}
+.rows.x,.row{position:relative}
+.sorting .row:not(.lift){transition:transform .16s var(--ease)}
+.row.lift{z-index:3;background:var(--surface);box-shadow:var(--shadow);border-radius:12px;cursor:grabbing;transition:none}
+.sorting{user-select:none}
+.mk.v{width:12px;height:12px;border-width:2.5px;border-color:var(--ink-2)}
+.pin.v .tear{background:var(--surface);border-color:var(--ink-2)}
+.pin.v i{color:var(--ink)}
+.mt{display:grid;gap:10px}
+.mt-total{display:flex;align-items:center;gap:12px;padding:12px;border-radius:16px;background:var(--sunken)}
+.mt-ic{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:14px;background:var(--ink);color:var(--surface)}
+.mt-ic .i{width:24px;height:24px}
+.mt-total b{display:block;font:700 26px/1.15 var(--display)}
+.mt-total small{display:block;margin-top:2px;color:var(--ink-2);font-size:13px;line-height:1.4}
+.mt-legs{margin:0;padding:0;list-style:none;display:grid;gap:8px}
+.mt-leg{border:1.5px solid var(--rule);border-radius:14px;background:var(--surface)}
+.mt-leg summary{display:flex;align-items:center;gap:10px;min-height:60px;padding:8px 12px;cursor:pointer;list-style:none}
+.mt-leg summary::-webkit-details-marker{display:none}
+.mt-leg summary>.i{flex:none;width:18px;height:18px;transition:transform .2s}
+.mt-leg[open] summary>.i{transform:rotate(180deg)}
+.mt-n{display:grid;place-items:center;flex:none;width:26px;height:26px;border-radius:50%;background:var(--ink);color:var(--surface);font:700 13px/1 var(--display)}
+.mt-r{flex:1;min-width:0;display:grid;gap:4px}
+.mt-r b{font:600 15px/1.35 var(--display)}
+.mt-r b em{font-style:normal;color:var(--ink-2);margin:0 2px}
+.mt-c{display:flex;align-items:center;gap:6px;color:var(--ink-2);font-size:12px}
+.mt-l{display:block;width:24px;height:6px;border-radius:3px}
+.mt-p{flex:none;white-space:nowrap;font:400 13px/1.3 var(--text);color:var(--ink-2)}
+.mt-p b{font:700 20px/1.2 var(--display);color:var(--ink)}
+.mt-leg .strip{padding:2px 12px 12px;border-top:1px solid var(--rule);margin:0}
+.mt-note{display:flex;gap:8px;align-items:flex-start;margin:0;font:400 12px/1.45 var(--text);color:var(--ink-2)}
+.mt-note .i{flex:none;width:15px;height:15px;margin-top:1px}
